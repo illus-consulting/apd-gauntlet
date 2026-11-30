@@ -198,7 +198,7 @@ finding:
 
 **`related_concerns`** — other APD goals the agent suspects are implicated but did not analyze. Do not write findings outside your lens; populate this field instead.
 
-**`trust_boundaries`** — optional. The `boundary_id` values (`tb-<sha8>`) of the trust boundaries the finding sits on, copied from `00-context/asset-inventory.yaml`. Populate it only when the run has that inventory and the evidence places the concern on a boundary listed there. Copy the ids exactly; never invent one and never use a boundary name. `validate` rejects an id the inventory does not contain. Omit the field when no listed boundary applies. Downstream risk tooling (`apd-gauntlet export-risk-intake`) uses it to place the finding on a boundary.
+**`trust_boundaries`** — optional. The `boundary_id` values (`tb-<sha8>`) of the trust boundaries the finding sits on, copied from `00-context/asset-inventory.yaml`. Populate it only when the run has that inventory and the evidence places the concern on a boundary listed there. Copy the ids exactly; never invent one and never use a boundary name. `validate` rejects an id the inventory does not contain. Omit the field when no listed boundary applies. How to decide is in `apd-evidence-discipline` ("Placing a finding on trust boundaries"). A merged finding carries the union of its sources' boundaries plus any the cluster adjudicator adds. Downstream risk tooling (`apd-gauntlet export-risk-intake`) uses it to place the finding on a boundary.
 
 ---
 

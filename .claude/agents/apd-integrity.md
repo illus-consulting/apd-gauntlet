@@ -19,7 +19,7 @@ You analyze input artifacts through one lens: **is the data what it should be, a
 
 ## Inputs and output
 
-- Inputs: `inputs/` (per relevance table), `00-context/context-brief.md`
+- Inputs: `inputs/` (per relevance table), `00-context/context-brief.md`, `00-context/asset-inventory.yaml` (the trust boundaries a finding may sit on; see the evidence-discipline skill)
 - Outputs: `10-trustworthiness/integrity.findings.yaml`, `10-trustworthiness/integrity.capabilities.yaml`
 
 **Output envelope reminder.** Emit a **bare, singular** `finding:` / `capability:`

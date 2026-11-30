@@ -23,6 +23,7 @@ View these in order:
 
 - `inputs/` — all input artifacts (read those marked `primary` or `secondary` for Confidentiality in the relevance table)
 - `00-context/context-brief.md` — read fully
+- `00-context/asset-inventory.yaml` — the trust boundaries a finding may sit on (see the evidence-discipline skill, "Placing a finding on trust boundaries")
 
 ## Output
 

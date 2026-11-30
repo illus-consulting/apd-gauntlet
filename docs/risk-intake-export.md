@@ -54,8 +54,14 @@ A finding may name the trust boundaries it sits on in the optional
 `trust_boundaries` field (`boundary_id` values from the asset inventory). The
 export copies the field. When a finding does not carry it the list is empty and
 the consumer has to place the finding by hand. `apd-gauntlet validate` rejects
-a boundary id the inventory does not contain, and a merged finding carries the
-union of its sources' boundaries.
+a boundary id the inventory does not contain.
+
+Two agents fill the field. Each specialist sets it when its evidence puts the
+concern on a listed crossing (the evidence-discipline skill, "Placing a finding
+on trust boundaries"). When findings merge, the merged finding carries the union
+of its sources' boundaries, plus any listed boundary the cluster adjudicator adds
+(`added_trust_boundaries` in `cluster-decisions.yaml`). Neither guesses: a
+finding the evidence does not place stays unplaced.
 
 ## Mapping guidance for consumers
 

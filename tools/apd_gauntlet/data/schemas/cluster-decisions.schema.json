@@ -45,6 +45,12 @@
           },
           "chosen_severity": { "$ref": "_defs.schema.json#/$defs/severity" },
           "severity_rationale": { "type": "string", "minLength": 10 },
+          "added_trust_boundaries": {
+            "description": "For a merge: trust boundaries, from the list in cluster-candidates.yaml, that the merged finding sits on but none of its members names. apply-clusters adds them to the union of the members' boundaries and drops an id the asset inventory lacks.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^tb-[0-9a-f]{8}$" }
+          },
           "links": {
             "type": "array",
             "items": {

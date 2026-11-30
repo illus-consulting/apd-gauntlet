@@ -51,6 +51,15 @@ Judgment only. Fresh, small context. Your ONLY corpus input is
   Preserve each source record's original summary/detail under `lens_perspectives`
   keyed by APD goal. If the combined severity warrants elevation ABOVE the cluster
   max, supply `chosen_severity` + `severity_rationale`.
+- **Trust boundaries on a merge.** `cluster-candidates.yaml` lists the run's
+  boundaries at the top level (`trust_boundaries`: `boundary_id`, `name`, and the
+  names of the assets each `crosses`) and each member's own `trust_boundaries`.
+  apply-clusters gives the merged finding the union of its members' boundaries. If
+  the members' summaries and evidence put the merged concern on a listed boundary
+  that none of them names (data, credentials or calls passing between the assets it
+  crosses), add its id under `added_trust_boundaries`. Use only ids from that list,
+  never remove a member's boundary, and leave the field out when unsure or when the
+  list is empty: an id the inventory lacks is dropped and reported.
 - **For `link`:** emit `links: [{from, to}]` so apply-clusters writes reciprocal
   `cross_references`.
 - **Contradictions.** Classify each finding-vs-capability conflict as

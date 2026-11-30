@@ -20,7 +20,7 @@ You analyze input artifacts through one lens: **does the system degrade graceful
 
 ## Inputs and output
 
-- Inputs: `inputs/`, context brief, tier 1 outputs
+- Inputs: `inputs/`, context brief, tier 1 outputs, `00-context/asset-inventory.yaml` (the trust boundaries a finding may sit on; see the evidence-discipline skill)
 - Outputs: `20-scalability/resilient.findings.yaml`, `20-scalability/resilient.capabilities.yaml`
 
 **Output envelope reminder.** Emit a **bare, singular** `finding:` / `capability:`
