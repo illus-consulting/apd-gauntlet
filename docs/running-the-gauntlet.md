@@ -60,6 +60,7 @@ apd-gauntlet author-threat-model <run-dir>       # v1.7+: build the deterministi
 apd-gauntlet analyze-attack-paths <run-dir>      # v1.4+: run the attack-path analyzer
 apd-gauntlet build-report <run-dir>              # (re)generate the HTML advisory report
 apd-gauntlet audit-report <run-dir>              # cross-check data.js vs YAMLs; enforces 8 completeness checks (structural + editorial)
+apd-gauntlet export-risk-intake <run-dir>        # write risk-intake.json for a risk-assessment tool (docs/risk-intake-export.md)
 apd-gauntlet refresh-mitre                       # refresh the cached MITRE ATT&CK crosswalk
 apd-gauntlet refresh-mitre-mobile                # additively merge the ATT&CK Mobile matrix into the bundled catalogs
 apd-gauntlet refresh-nist                        # refresh the bundled NIST 800-53r5 control catalog

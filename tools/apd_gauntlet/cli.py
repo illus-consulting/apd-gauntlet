@@ -1530,5 +1530,34 @@ def audit_report_cmd(run_dir: Path) -> None:
         raise SystemExit(1)
 
 
+@main.command("export-risk-intake")
+@click.argument("run_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option(
+    "--out",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=None,
+    help="Output file. Default: <run_dir>/risk-intake.json.",
+)
+def export_risk_intake_cmd(run_dir: Path, out: Path | None) -> None:
+    """Write a risk-assessment intake file for a synthesized run.
+
+    The file lists the run's trust boundaries, findings (with severity,
+    evidence pointers and framework identifiers) and capabilities, for a
+    risk-assessment tool to import as a draft. It carries no likelihood, loss
+    or risk rating. See docs/risk-intake-export.md.
+    """
+    from .risk_intake import RiskIntakeError, write_risk_intake
+
+    target = out if out is not None else run_dir / "risk-intake.json"
+    try:
+        doc = write_risk_intake(run_dir, target)
+    except RiskIntakeError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(
+        f"wrote {target}: {len(doc['findings'])} findings, "
+        f"{len(doc['capabilities'])} capabilities, {len(doc['boundaries'])} boundaries"
+    )
+
+
 if __name__ == "__main__":
     main()

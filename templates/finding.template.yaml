@@ -97,3 +97,4 @@ finding:
   # ─── routing ──────────────────────────────────────────────────────────────
   related_concerns: [integrity, non_repudiation]          # adjacent goals also implicated; default []
   cross_references: []                                    # finding IDs from earlier tiers; default []
+  # trust_boundaries: [tb-11223344]                       # optional; boundary_id values from 00-context/asset-inventory.yaml
