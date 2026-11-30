@@ -20,7 +20,7 @@ You analyze input artifacts through one lens: **are credentials, infrastructure,
 
 ## Inputs and output
 
-- Inputs: `inputs/`, context brief, tier 1 outputs
+- Inputs: `inputs/`, context brief, tier 1 outputs, `00-context/asset-inventory.yaml` (the trust boundaries a finding may sit on; see the evidence-discipline skill)
 - Outputs: `20-scalability/ephemeral.findings.yaml`, `20-scalability/ephemeral.capabilities.yaml`
 
 **Output envelope reminder.** Emit a **bare, singular** `finding:` / `capability:`

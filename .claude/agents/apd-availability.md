@@ -19,7 +19,7 @@ You analyze input artifacts through one lens: **will the system be reachable and
 
 ## Inputs and output
 
-- Inputs: `inputs/`, `00-context/context-brief.md`
+- Inputs: `inputs/`, `00-context/context-brief.md`, `00-context/asset-inventory.yaml` (the trust boundaries a finding may sit on; see the evidence-discipline skill)
 - Outputs: `10-trustworthiness/availability.findings.yaml`, `10-trustworthiness/availability.capabilities.yaml`
 
 **Output envelope reminder.** Emit a **bare, singular** `finding:` / `capability:`

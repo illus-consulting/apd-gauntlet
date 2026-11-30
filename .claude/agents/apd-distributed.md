@@ -23,7 +23,7 @@ You analyze input artifacts through one lens: **is the system spread across fail
 
 ## Inputs and output
 
-- Inputs: `inputs/`, context brief, tier 1 finding/capability files
+- Inputs: `inputs/`, context brief, tier 1 finding/capability files, `00-context/asset-inventory.yaml` (the trust boundaries a finding may sit on; see the evidence-discipline skill)
 - Outputs: `20-scalability/distributed.findings.yaml`, `20-scalability/distributed.capabilities.yaml`
 
 **Output envelope reminder.** Emit a **bare, singular** `finding:` / `capability:`

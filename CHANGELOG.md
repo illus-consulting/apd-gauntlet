@@ -17,6 +17,13 @@ All notable changes to this project will be documented in this file. Format base
   values from the asset inventory that it sits on. The field is optional.
   `validate` rejects an id the inventory does not contain, and a merged finding
   carries the union of its sources' boundaries.
+- **Specialists and the cluster adjudicator place findings on boundaries.** The
+  nine specialists read `00-context/asset-inventory.yaml` and, under a new
+  evidence-discipline rule, set `trust_boundaries` only when their evidence puts
+  the concern on a listed crossing. `cluster-candidates.yaml` now carries the
+  run's boundary list and each member's boundaries, and a merge decision may add
+  listed boundaries the members missed (`added_trust_boundaries`); apply-clusters
+  drops, and reports in `rejected-records.yaml`, an added id the inventory lacks.
 
 ### Changed
 

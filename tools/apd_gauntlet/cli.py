@@ -1374,7 +1374,10 @@ def cluster_candidates_cmd(run_dir: Path, max_group_size: int) -> None:
         raise click.UsageError(f".apd-run.yaml is not valid YAML: {exc}") from exc
     cap = int(run_cfg.get("max_candidate_group_size", max_group_size))
     result = build_candidates(run_dir, max_group_size=cap)
-    doc = {"schema_version": 1, "generated_by": "apd-gauntlet", "groups": result.groups}
+    doc = {
+        "schema_version": 1, "generated_by": "apd-gauntlet",
+        "trust_boundaries": result.trust_boundaries, "groups": result.groups,
+    }
     (synth / "cluster-candidates.yaml").write_text(
         yaml.safe_dump(doc, sort_keys=False), encoding="utf-8"
     )

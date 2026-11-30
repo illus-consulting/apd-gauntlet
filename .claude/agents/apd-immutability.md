@@ -20,7 +20,7 @@ You analyze input artifacts through one lens: **are records that must not change
 
 ## Inputs and output
 
-- Inputs: `inputs/`, context brief, tier 1 and tier 2 outputs
+- Inputs: `inputs/`, context brief, tier 1 and tier 2 outputs, `00-context/asset-inventory.yaml` (the trust boundaries a finding may sit on; see the evidence-discipline skill)
 - Outputs: `30-auditability/immutability.findings.yaml`, `30-auditability/immutability.capabilities.yaml`
 
 **Output envelope reminder.** Emit a **bare, singular** `finding:` / `capability:`

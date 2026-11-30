@@ -9,6 +9,20 @@
   "properties": {
     "schema_version": { "type": "integer", "const": 1 },
     "generated_by": { "type": "string", "enum": ["apd-gauntlet"] },
+    "trust_boundaries": {
+      "description": "The run's trust boundaries from 00-context/asset-inventory.yaml (empty when there is none): the only ids the adjudicator may add to a merged finding.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["boundary_id", "name", "crosses"],
+        "properties": {
+          "boundary_id": { "type": "string", "pattern": "^tb-[0-9a-f]{8}$" },
+          "name": { "type": "string" },
+          "crosses": { "type": "array", "items": { "type": "string" }, "description": "Names of the assets the boundary crosses." }
+        }
+      }
+    },
     "groups": {
       "type": "array",
       "items": {
@@ -48,6 +62,7 @@
                   }
                 },
                 "related_concerns": { "type": "array", "items": { "type": "string" } },
+                "trust_boundaries": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^tb-[0-9a-f]{8}$" }, "description": "The member finding's own trust_boundaries (empty when it names none)." },
                 "mapping_ids": {
                   "type": "object",
                   "additionalProperties": false,
