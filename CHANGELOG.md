@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file. Format base
 
 ## [Unreleased]
 
+### Added
+
+- **Risk-assessment intake export.** `apd-gauntlet export-risk-intake <run-dir>`
+  writes `risk-intake.json` (`apd-gauntlet-risk-intake/1`): the run's trust
+  boundaries, post-synthesis findings with severity, evidence pointers and
+  framework identifiers, the deduped capabilities, and attack-path counts. A
+  risk-assessment tool can import it as a draft register. The file carries no
+  likelihood, loss or risk rating and is reproducible for a given run. See
+  [docs/risk-intake-export.md](docs/risk-intake-export.md).
+- **`trust_boundaries` on findings.** A finding may list the `boundary_id`
+  values from the asset inventory that it sits on. The field is optional.
+  `validate` rejects an id the inventory does not contain, and a merged finding
+  carries the union of its sources' boundaries.
+
 ### Changed
 
 - **New repository home.** The repository moved from the `illusconsulting`

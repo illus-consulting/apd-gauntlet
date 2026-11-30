@@ -339,6 +339,9 @@ def apply_clusters(run_dir: Path) -> ApplyResult:
             related = sorted({c for s in sources for c in (s.get("related_concerns") or [])})
             if related:
                 merged["related_concerns"] = related
+            boundaries = _sorted_union(sources, ("trust_boundaries",))
+            if boundaries:
+                merged["trust_boundaries"] = boundaries
             result.findings.append(merged)
             # Emit a severity-disagreement when lens severities differ OR the
             # adjudicator elevated above the cluster max.

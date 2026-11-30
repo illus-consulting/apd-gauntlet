@@ -135,6 +135,7 @@ finding:
 
   related_concerns: [integrity, non_repudiation]
   cross_references: []            # finding_ids from earlier tiers, filled in tier 2/3
+  trust_boundaries: [tb-11223344] # optional; boundary_ids from 00-context/asset-inventory.yaml
 ```
 
 ### Required vs optional fields
@@ -148,7 +149,7 @@ finding:
 - `cross_references` — required for tier 2 and tier 3 findings that build on tier 1/2 findings
 - `recommendation.detail` — required when `posture: required` or `posture: recommended`; may be a single sentence when `posture: consider`
 
-**Optional:** `related_concerns` (default empty list), `recommendation.references` (default empty list).
+**Optional:** `related_concerns` (default empty list), `recommendation.references` (default empty list), `trust_boundaries` (omit when none applies).
 
 ### Field semantics
 
@@ -196,6 +197,8 @@ finding:
 - `consider` — defense-in-depth or hardening that the architect should weigh against effort.
 
 **`related_concerns`** — other APD goals the agent suspects are implicated but did not analyze. Do not write findings outside your lens; populate this field instead.
+
+**`trust_boundaries`** — optional. The `boundary_id` values (`tb-<sha8>`) of the trust boundaries the finding sits on, copied from `00-context/asset-inventory.yaml`. Populate it only when the run has that inventory and the evidence places the concern on a boundary listed there. Copy the ids exactly; never invent one and never use a boundary name. `validate` rejects an id the inventory does not contain. Omit the field when no listed boundary applies. Downstream risk tooling (`apd-gauntlet export-risk-intake`) uses it to place the finding on a boundary.
 
 ---
 
