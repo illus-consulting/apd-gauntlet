@@ -95,6 +95,27 @@
               "$ref": "_defs.schema.json#/$defs/d3fend_id"
             },
             "description": "D3FEND techniques from candidate_d3fend that have no existing capability backing"
+          },
+          "unmapped_attack_techniques": {
+            "type": "array",
+            "description": "Exposed ATT&CK techniques that no candidate_d3fend entry counters. Optional: runs made before this field omit it.",
+            "items": {
+              "type": "object",
+              "required": ["technique", "mapped_sub_techniques"],
+              "additionalProperties": false,
+              "properties": {
+                "technique": {
+                  "$ref": "_defs.schema.json#/$defs/attack_technique_id"
+                },
+                "mapped_sub_techniques": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "_defs.schema.json#/$defs/attack_technique_id"
+                  },
+                  "description": "Sub-techniques of this technique that D3FEND does map; empty when D3FEND maps nothing at any level"
+                }
+              }
+            }
           }
         }
       },

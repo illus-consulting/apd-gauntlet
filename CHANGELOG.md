@@ -6,6 +6,19 @@ All notable changes to this project will be documented in this file. Format base
 
 ### Added
 
+- **Overlays name the ATT&CK techniques with no direct D3FEND counter.** Each
+  bottleneck overlay in `defense-graph.yaml` carries `unmapped_attack_techniques`:
+  the exposed techniques no candidate counters, each with the sub-techniques
+  D3FEND does map. The lookup stays exact (a parent never inherits its
+  sub-techniques' counters). The HTML report shows the gap on the overlay card
+  ("D3FEND maps T1565 only at sub-technique level …") where it used to show an
+  empty row, and `audit-report` checks that the report carries what the defense
+  graph recorded. (#64)
+- **The HTML report says when attack-path enumeration was cut off.** When any
+  (attacker, crown jewel) pair hit `max_paths_per_pair`, the Attack paths screen
+  shows how many did and that path counts and bottleneck rankings are lower
+  bounds. `data.js` `attack_paths.summary` gains `truncated_pairs` and
+  `max_paths_per_pair`. (#71)
 - **Risk-assessment intake export.** `apd-gauntlet export-risk-intake <run-dir>`
   writes `risk-intake.json` (`apd-gauntlet-risk-intake/1`): the run's trust
   boundaries, post-synthesis findings with severity, evidence pointers and

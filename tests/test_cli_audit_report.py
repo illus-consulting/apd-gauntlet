@@ -822,3 +822,36 @@ def test_d3fend_overlay_tolerates_malformed_overlay_entries(tmp_path):
     check = _d3fend_check(dst)
     assert check["status"] == "fail"
     assert (dst / "40-synthesis" / "report-audit.yaml").is_file()
+
+
+# --- #64: the parity check covers unmapped_attack_techniques ----------------
+
+def _unmapped_overlay(edge_id):
+    o = _empty_overlay(edge_id)
+    o["exposed_attack_techniques"] = ["T1565"]
+    o["unmapped_attack_techniques"] = [
+        {"technique": "T1565", "mapped_sub_techniques": ["T1565.001"]}]
+    return o
+
+
+def test_d3fend_overlay_passes_when_unmapped_techniques_match(tmp_path):
+    dst = _copy_example(tmp_path)
+    _set_overlays(dst, [_unmapped_overlay("e1")], [_unmapped_overlay("e1")])
+    assert _d3fend_check(dst)["status"] == "pass"
+
+
+def test_d3fend_overlay_fails_when_unmapped_techniques_are_dropped_from_the_report(tmp_path):
+    dst = _copy_example(tmp_path)
+    _set_overlays(dst, [_unmapped_overlay("e1")], [_empty_overlay("e1")])
+    check = _d3fend_check(dst)
+    assert check["status"] == "fail"
+    assert "unmapped_mismatch_edges=['e1']" in check["detail"], check["detail"]
+    assert "candidate_mismatch_edges=[]" in check["detail"], check["detail"]
+
+
+def test_d3fend_overlay_passes_for_a_run_made_before_the_unmapped_field(tmp_path):
+    dst = _copy_example(tmp_path)
+    _set_overlays(dst, [_overlay("e1")], [_overlay("e1")])
+    check = _d3fend_check(dst)
+    assert check["status"] == "pass"
+    assert "unmapped_mismatch_edges=[]" in check["detail"], check["detail"]

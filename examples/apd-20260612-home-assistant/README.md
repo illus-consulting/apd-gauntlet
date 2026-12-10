@@ -55,7 +55,7 @@ apd-gauntlet validate examples/apd-20260612-home-assistant/expected/
 Rebuild the HTML report (regenerates `expected/40-synthesis/report-html/`):
 
 ```bash
-apd-gauntlet build-report examples/apd-20260612-home-assistant/expected/
+apd-gauntlet build-report examples/apd-20260612-home-assistant/expected/ --no-risk-intake
 ```
 
 The report's `data.js` is the golden compared by

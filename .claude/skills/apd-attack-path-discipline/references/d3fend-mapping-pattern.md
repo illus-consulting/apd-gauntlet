@@ -167,8 +167,8 @@ returns an empty set. `candidate_d3fend[]` is `[]`. The same outcome applies
 for any other technique with no counters in the current data file (for
 example, `T1530` or `T1657`).
 
-The overlay records the empty partitions directly — there is no special
-status field; the absence of candidates IS the signal:
+The overlay records the empty partitions and names each exposed technique that
+no candidate counters in `unmapped_attack_techniques[]`:
 
 ```yaml
 - edge_id: edge-0107
@@ -178,13 +178,24 @@ status field; the absence of candidates IS the signal:
   candidate_d3fend: []
   existing_capability_backing: []
   net_new_d3fend: []
+  unmapped_attack_techniques:
+    - technique: T1499
+      mapped_sub_techniques:
+        - T1499.002
 ```
+
+The lookup is exact. D3FEND maps `T1499.002` but not `T1499` itself, and the
+parent never inherits a sub-technique's counters: that would attribute a D3FEND
+technique to an ATT&CK technique D3FEND does not map it to. The gap is recorded
+instead. `mapped_sub_techniques[]` lists the sub-techniques D3FEND does map, so
+the report can say which one to cite to get candidate defenses; it is `[]` when
+D3FEND maps nothing at any level (for example `T1530`).
 
 The shape above matches `schemas/defense-graph.schema.json`'s
 `bottleneck_overlays[]` item exactly: `edge_id`, `paths_traversing`,
 `exposed_attack_techniques`, `candidate_d3fend`, `existing_capability_backing`,
-`net_new_d3fend`. No other fields are permitted (the schema sets
-`additionalProperties: false`).
+`net_new_d3fend`, `unmapped_attack_techniques`. No other fields are permitted
+(the schema sets `additionalProperties: false`).
 
 ### Discipline rule
 

@@ -79,6 +79,7 @@ When a field or behavior is deprecated:
 Non-breaking additive change.
 
 - **`trust_boundaries` added** to the finding schema: an optional, unique list of `boundary_id` values (`tb-<sha8>`) from `00-context/asset-inventory.yaml` naming the boundaries the finding sits on. The cross-file pass of `validate` rejects an id the inventory does not contain. A merged finding carries the sorted union of its sources' values, and omits the field when no source has one.
+- **`unmapped_attack_techniques` added** to each `bottleneck_overlays[]` item of `defense-graph.schema.json`: an optional list of `{technique, mapped_sub_techniques}` naming the exposed ATT&CK techniques that no `candidate_d3fend` entry counters. `analyze-attack-paths` always writes it; a `defense-graph.yaml` from an earlier run omits it and stays valid.
 - **`risk-intake.json`** (`apd-gauntlet-risk-intake/1`) is a new derived export, not a run input. See [risk-intake-export.md](risk-intake-export.md).
 - **`cluster-candidates.yaml`** gains an optional top-level `trust_boundaries` list (`boundary_id`, `name`, crossed asset names) and an optional `trust_boundaries` on each member. **`cluster-decisions.yaml`** gains an optional `added_trust_boundaries` on a decision. Documents without them stay valid.
 
