@@ -103,6 +103,11 @@ All notable changes to this project will be documented in this file. Format base
   have candidates, so a run with one such overlay was blocked however often the
   report was rebuilt. A failure now names the missing, unexpected and mismatched
   edges. (#63)
+- **The report writer is told to read the threat-model findings.** Its prompt and
+  definition name `40-threat-model/threat-model.findings.yaml` (`tmeval-*`)
+  alongside the deduped and attack-path findings, so its narrative covers every
+  finding `metrics.yaml` counts. A test ties that list to the files the rollup
+  loads. (#65)
 - **The report remediation loop rebuilds and re-audits.** Every `build-report` and
   `audit-report` step in the workflow now always runs. They were skipped once their
   outputs existed, so after a failed first audit the remediation rounds rebuilt
