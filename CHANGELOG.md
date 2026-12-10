@@ -96,6 +96,11 @@ All notable changes to this project will be documented in this file. Format base
 
 ### Fixed
 
+- **The report remediation loop rebuilds and re-audits.** Every `build-report` and
+  `audit-report` step in the workflow now always runs. They were skipped once their
+  outputs existed, so after a failed first audit the remediation rounds rebuilt
+  nothing, re-read the stale audit and could never pass, and re-running after fixing
+  the cause failed the same way. A resumed run now rebuilds the report too. (#62)
 - **A resumed run decides agent skips from the new `apd-gauntlet resume-plan`
   command, and agent prompts no longer carry a resume guard they cannot run.**
   The read-only `apd-gauntlet resume-plan <run-dir> [--json]` reports, for each

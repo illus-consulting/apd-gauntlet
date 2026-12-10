@@ -1610,3 +1610,17 @@ def test_skip_convention_comment_describes_the_pystep_sentinel() -> None:
     assert "{path:'<phase>.skipped', schema_valid:true}" in comment
     assert "An alwaysRun pyStep has\n// no skip at all" in comment
     assert "returns the same\n// sentinel form" not in comment
+
+
+def test_every_report_build_and_audit_pystep_always_runs() -> None:
+    """Issue #62: a guarded build-report/audit-report is skipped once its outputs
+    exist, so the remediation rounds re-read attempt 0's stale audit and can never
+    pass. Both commands are deterministic and quick, so none of them is guarded."""
+    text = RUNNER.read_text()
+    blocks = [m.group(0) for m in
+              re.finditer(r"pyStep\('(?:build-report|audit-report)',\s*\{[\s\S]*?\}\);", text)]
+    assert len([b for b in blocks if "'build-report'" in b]) == 4, blocks
+    assert len([b for b in blocks if "'audit-report'" in b]) == 1, blocks
+    missing = [b.split("label:")[1].split(",")[0].strip() for b in blocks
+               if not re.search(r"alwaysRun:\s*true", b)]
+    assert missing == [], f"report steps that can still be skipped: {missing}"

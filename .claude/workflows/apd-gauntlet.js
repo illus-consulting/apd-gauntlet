@@ -983,7 +983,11 @@ await llmStep('apd-report-writer',
   { phase: 'synthesis-report', label: 'report-writer-attempt-0' });
 
 phase('synthesis-build');
+// Every build-report and audit-report step is alwaysRun (#62). Guarded, they are skipped as
+// soon as report-html/data.js and report-audit.yaml exist, so a remediation round rebuilt
+// nothing and re-read attempt 0's stale audit. Both commands are deterministic and take seconds.
 let build = await pyStep('build-report', { phase: 'synthesis-build', label: 'build-report-attempt-0',
+  alwaysRun: true,
   outputs: runDir + '/40-synthesis/report-html/data.js, build-manifest.txt' });
 // build-report exit 1 surviving one 5e regenerate -> fallback (synthesizer rewrites report-data.yaml).
 if (isErr(build) && !fellBack) {
@@ -992,6 +996,7 @@ if (isErr(build) && !fellBack) {
     'Regenerate 40-synthesis/report-data.yaml + advisory-report.md (the prior build failed).',
     { phase: 'synthesis-report', label: 'report-writer-attempt-build-fix' });
   build = await pyStep('build-report', { phase: 'synthesis-build', label: 'build-report-attempt-build-fix',
+    alwaysRun: true,
     outputs: runDir + '/40-synthesis/report-html/data.js' });
   if (isErr(build)) {
     log('build-report: still failing — dispatching synthesizer fallback to rewrite report-data.yaml.');
@@ -999,6 +1004,7 @@ if (isErr(build) && !fellBack) {
       'from the tier corpus, then STOP.',
       { agentType: 'apd-synthesizer', phase: 'synthesis-build', label: 'synthesizer-fallback-build' });
     build = await pyStep('build-report', { phase: 'synthesis-build', label: 'build-report-attempt-postfallback',
+      alwaysRun: true,
       outputs: runDir + '/40-synthesis/report-html/data.js' });
   }
 }
@@ -1015,6 +1021,7 @@ let critique = null;
 for (let i = 0; i <= 2; i++) {
   const audit = await pyStep('audit-report', { phase: 'synthesis-audit', label: 'audit-report-attempt-' + i,
     reportAudit: true,
+    alwaysRun: true,
     outputs: runDir + '/40-synthesis/report-audit.yaml' });
   const auditorPrompt =
     'Read ONLY 40-synthesis/report-audit.yaml + the rendered advisory-report.md + report-data.yaml ' +
@@ -1068,6 +1075,7 @@ for (let i = 0; i <= 2; i++) {
     'this semantic critique. CRITIQUE: ' + critique,
     { phase: 'synthesis-report', label: 'report-writer-attempt-' + (i + 1) });
   await pyStep('build-report', { phase: 'synthesis-build', label: 'build-report-attempt-' + (i + 1),
+    alwaysRun: true,
     outputs: runDir + '/40-synthesis/report-html/data.js' });
 }
 
