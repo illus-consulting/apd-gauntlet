@@ -96,6 +96,13 @@ All notable changes to this project will be documented in this file. Format base
 
 ### Fixed
 
+- **`audit-report` no longer fails a report whose D3FEND overlay correctly has no
+  candidates.** `d3fend_overlay_present` now compares overlays per `edge_id`: each
+  overlay in `defense-graph.yaml` must reach `data.js` with the same candidate
+  D3FEND ids, and an empty list on both sides passes. It required every overlay to
+  have candidates, so a run with one such overlay was blocked however often the
+  report was rebuilt. A failure now names the missing, unexpected and mismatched
+  edges. (#63)
 - **The report remediation loop rebuilds and re-audits.** Every `build-report` and
   `audit-report` step in the workflow now always runs. They were skipped once their
   outputs existed, so after a failed first audit the remediation rounds rebuilt

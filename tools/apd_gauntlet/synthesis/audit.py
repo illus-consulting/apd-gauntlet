@@ -75,6 +75,33 @@ def _check(
         result.status = "fail"
 
 
+def _overlay_candidates(overlays: list[dict[str, Any]]) -> dict[str, list[tuple[str, ...]]]:
+    """Map each overlay's ``edge_id`` to the sorted candidate D3FEND ids it carries.
+
+    One entry per overlay, so a repeated ``edge_id`` is compared as a multiset.
+    Tolerates malformed input (a non-list ``candidate_d3fend``, non-dict
+    candidates, a non-string ``edge_id``): the audit reports, it never raises.
+    """
+    out: dict[str, list[tuple[str, ...]]] = {}
+    for o in overlays:
+        raw = o.get("candidate_d3fend")
+        ids = sorted(
+            str(c.get("d3fend_id")) if isinstance(c, dict) else str(c)
+            for c in (raw if isinstance(raw, list) else [])
+        )
+        out.setdefault(str(o.get("edge_id")), []).append(tuple(ids))
+    for groups in out.values():
+        groups.sort()
+    return out
+
+
+def _edge_list(edge_ids: list[str], limit: int = 10) -> str:
+    """Edge ids for a check's detail string: at most ``limit``, each cut to 60 chars."""
+    shown = [e[:60] for e in edge_ids[:limit]]
+    more = len(edge_ids) - len(shown)
+    return f"{shown}" + (f" (+{more} more)" if more > 0 else "")
+
+
 def _attack_path_strip_status(
     *, apath_findings: list[dict[str, Any]], data_findings: list[dict[str, Any]]
 ) -> tuple[bool, str]:
@@ -361,15 +388,20 @@ def audit_report(run_dir: Path) -> AuditResult:
                f"exempt: defense_graph={defense_graph_path.is_file()} overlays={len(dg_overlays)}",
                klass="structural")
     else:
-        counts_match = len(data_overlays) == len(dg_overlays)
-        has_d3fend = bool(data_overlays) and all(
-            isinstance(o, dict) and bool(o.get("candidate_d3fend"))
-            for o in data_overlays
-        )
-        d3_ok = counts_match and has_d3fend
+        # Compare per edge: each declared overlay must reach data.js with the same
+        # candidate D3FEND ids. An overlay with NO candidates is a valid run outcome
+        # (its exposed technique has no direct D3FEND counter), so an empty list on
+        # both sides passes; only a difference between the two files is a build gap.
+        source = _overlay_candidates(dg_overlays)
+        rendered = _overlay_candidates(data_overlays)
+        missing = sorted(e for e in source if e not in rendered)
+        unexpected = sorted(e for e in rendered if e not in source)
+        mismatch = sorted(e for e in source if e in rendered and source[e] != rendered[e])
+        d3_ok = not (missing or unexpected or mismatch)
         _check(result, "d3fend_overlay_present", d3_ok,
                f"defense_graph_overlays={len(dg_overlays)} data_js_overlays={len(data_overlays)} "
-               f"candidate_d3fend_present={has_d3fend}",
+               f"missing_edges={_edge_list(missing)} unexpected_edges={_edge_list(unexpected)} "
+               f"candidate_mismatch_edges={_edge_list(mismatch)}",
                klass="structural")
 
     # Completeness check — per-finding attack-path strip (editorial; non-blocking):

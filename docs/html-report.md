@@ -183,9 +183,11 @@ The `audit-report` step (step 5g in the workflow, also available standalone as
 
 - `attack_paths_present` — the attack-paths section must be populated whenever
   `asset-graph.yaml` exists (exempt when attack-path analysis was not activated).
-- `d3fend_overlay_present` — D3FEND bottleneck overlays declared in
-  `defense-graph.yaml` must all reach `data.js` (exempt when no defense graph
-  or zero overlays).
+- `d3fend_overlay_present` — every D3FEND bottleneck overlay declared in
+  `defense-graph.yaml` must reach `data.js` under the same `edge_id` with the same
+  candidate D3FEND ids (exempt when no defense graph or zero overlays). An overlay
+  with no candidates is a valid outcome and passes when both files agree; on a
+  failure the detail names the missing, unexpected and mismatched edges.
 - `apd_matrix_nonempty` — the 9×N APD coverage matrix must have rows whenever
   findings are present.
 - `coverage_rollups_nonempty` — rendered NIST and ATT&CK rollups must be
