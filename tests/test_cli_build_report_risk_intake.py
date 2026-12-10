@@ -52,9 +52,9 @@ def test_no_risk_intake_flag_skips_the_file(tmp_path):
     assert not (dst / "risk-intake.json").exists()
 
 
-def test_relocated_report_leaves_the_run_folder_untouched(tmp_path):
+def test_relocated_report_leaves_the_run_folder_untouched_and_says_so(tmp_path):
     """--out builds the report away from the run (a committed or read-only run):
-    nothing is written into the run folder, the intake included."""
+    nothing is written into the run folder, and one line says how to get the intake."""
     dst = _copy_example(tmp_path)
     before = sorted(p.relative_to(dst).as_posix() for p in dst.rglob("*"))
     out = tmp_path / "elsewhere"
@@ -62,7 +62,21 @@ def test_relocated_report_leaves_the_run_folder_untouched(tmp_path):
     assert result.exit_code == 0, result.output
     assert sorted(p.relative_to(dst).as_posix() for p in dst.rglob("*")) == before
     assert not (out / "risk-intake.json").exists()
-    assert "risk-intake.json" not in result.output
+    notice = [line for line in result.output.splitlines() if "risk-intake.json" in line]
+    assert notice == [
+        "risk-intake.json not written: --out puts the report outside the run folder. "
+        f"To create it: apd-gauntlet export-risk-intake {dst}"
+    ]
+
+
+@pytest.mark.parametrize("extra", [["--quiet"], ["--no-risk-intake"]])
+def test_relocated_report_notice_is_silenced(tmp_path, extra):
+    dst = _copy_example(tmp_path)
+    out = tmp_path / "elsewhere"
+    result = CliRunner().invoke(main, ["build-report", str(dst), "--out", str(out), *extra])
+    assert result.exit_code == 0, result.output
+    assert "risk-intake" not in result.output
+    assert not (dst / "risk-intake.json").exists()
 
 
 @pytest.mark.parametrize("exc", [RiskIntakeError("boom"), OSError("read-only")])

@@ -29,8 +29,8 @@ All notable changes to this project will be documented in this file. Format base
   finished run already holds the file a risk-assessment tool imports. Rebuilding
   replaces it. If the export fails, the report still succeeds, a warning names
   the reason, and no intake is left in the run folder. `--no-risk-intake` skips
-  it, and with `--out` the run folder is left untouched. `export-risk-intake`
-  is unchanged.
+  it. With `--out` the intake is not written and `build-report` prints the
+  `export-risk-intake` command instead. `export-risk-intake` is unchanged.
 
 ### Changed
 

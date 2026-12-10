@@ -26,8 +26,8 @@ behavior existed, or to write the file somewhere else.
   `warning: risk-intake.json not written: <reason>`. It leaves no intake in the
   run folder, so a risk tool cannot pick up one from an earlier build.
 - `build-report --no-risk-intake` skips the file.
-- `build-report --out <dir>` builds the report away from the run folder and
-  writes nothing into the run folder, the intake included.
+- `build-report --out <dir>` does not write the intake, wherever `<dir>` is. It
+  prints the `export-risk-intake` command to run if you want the file.
 
 ## What the file is, and is not
 
