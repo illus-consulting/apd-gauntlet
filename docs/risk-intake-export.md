@@ -13,6 +13,22 @@ The run must have completed synthesis: the command needs
 `40-synthesis/deduped-findings.yaml`. Every other input is optional and an
 absent one gives an empty section.
 
+## Written with every report
+
+`apd-gauntlet build-report <run-dir>` writes the same file to
+`<run-dir>/risk-intake.json` after the report builds, so a finished run already
+holds it. You need `export-risk-intake` only for a run made before this
+behavior existed, or to write the file somewhere else.
+
+- Rebuilding the report replaces `risk-intake.json`, including a copy edited by
+  hand.
+- If the export fails, the report still succeeds and `build-report` prints
+  `warning: risk-intake.json not written: <reason>`. It leaves no intake in the
+  run folder, so a risk tool cannot pick up one from an earlier build.
+- `build-report --no-risk-intake` skips the file.
+- `build-report --out <dir>` does not write the intake, wherever `<dir>` is. It
+  prints the `export-risk-intake` command to run if you want the file.
+
 ## What the file is, and is not
 
 The file states what the review found. It carries no likelihood, loss estimate

@@ -24,6 +24,13 @@ All notable changes to this project will be documented in this file. Format base
   run's boundary list and each member's boundaries, and a merge decision may add
   listed boundaries the members missed (`added_trust_boundaries`); apply-clusters
   drops, and reports in `rejected-records.yaml`, an added id the inventory lacks.
+- **`build-report` writes the risk intake.** After the report builds,
+  `apd-gauntlet build-report <run-dir>` writes `<run-dir>/risk-intake.json`, so a
+  finished run already holds the file a risk-assessment tool imports. Rebuilding
+  replaces it. If the export fails, the report still succeeds, a warning names
+  the reason, and no intake is left in the run folder. `--no-risk-intake` skips
+  it. With `--out` the intake is not written and `build-report` prints the
+  `export-risk-intake` command instead. `export-risk-intake` is unchanged.
 
 ### Changed
 

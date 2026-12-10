@@ -58,7 +58,7 @@ apd-gauntlet lint-agents                         # validate agent file frontmatt
 apd-gauntlet parse-threat-model <path>           # parse a SUPPLIED threat model file into a normalized YAML graph
 apd-gauntlet author-threat-model <run-dir>       # v1.7+: build the deterministic baseline threat-model skeleton
 apd-gauntlet analyze-attack-paths <run-dir>      # v1.4+: run the attack-path analyzer
-apd-gauntlet build-report <run-dir>              # (re)generate the HTML advisory report
+apd-gauntlet build-report <run-dir>              # (re)generate the HTML advisory report; also writes risk-intake.json (--no-risk-intake skips it)
 apd-gauntlet audit-report <run-dir>              # cross-check data.js vs YAMLs; enforces 8 completeness checks (structural + editorial)
 apd-gauntlet export-risk-intake <run-dir>        # write risk-intake.json for a risk-assessment tool (docs/risk-intake-export.md)
 apd-gauntlet refresh-mitre                       # refresh the cached MITRE ATT&CK crosswalk

@@ -1237,7 +1237,10 @@ def _write_findings(path: Path, findings: list[dict[str, Any]]) -> None:
 @click.option("--out", "out_dir", type=click.Path(path_type=pathlib.Path), default=None,
               help="Override output directory. Default: <run_dir>/40-synthesis/report-html/")
 @click.option("--quiet", is_flag=True, help="Suppress per-file progress messages.")
-def build_report_cmd(run_dir, out_dir, quiet) -> None:  # type: ignore[no-untyped-def]
+@click.option("--no-risk-intake", is_flag=True,
+              help="Do not write <run_dir>/risk-intake.json after the report. "
+                   "With --out it is not written either; use export-risk-intake.")
+def build_report_cmd(run_dir, out_dir, quiet, no_risk_intake) -> None:  # type: ignore[no-untyped-def]
     from .report.build import BundleFreshnessError, ReportBuildError, build_report
     from .report.emit import BundleMissingError
     from .report.loader import MalformedArtifactError, MissingArtifactError
@@ -1260,6 +1263,57 @@ def build_report_cmd(run_dir, out_dir, quiet) -> None:  # type: ignore[no-untype
         click.echo(f"warning: section '{name}' failed: {err}", err=True)
     if not quiet:
         click.echo(f"HTML report at {target}")
+    # --out is how a report is built without writing into the run folder (a
+    # committed or read-only run). The intake lives in the run folder, so it is
+    # written only with the default output location; otherwise say how to get it.
+    if no_risk_intake:
+        return
+    if out_dir is None:
+        _write_run_risk_intake(run_dir, quiet=quiet)
+    elif not quiet:
+        click.echo(
+            "risk-intake.json not written: --out puts the report outside the run folder. "
+            f"To create it: apd-gauntlet export-risk-intake {run_dir}"
+        )
+
+
+def _risk_intake_summary(target: Path, doc: dict[str, Any]) -> str:
+    return (
+        f"wrote {target}: {len(doc['findings'])} findings, "
+        f"{len(doc['capabilities'])} capabilities, {len(doc['boundaries'])} boundaries"
+    )
+
+
+def _write_run_risk_intake(run_dir: Path, *, quiet: bool) -> None:
+    """Write ``<run_dir>/risk-intake.json`` for build-report. Never raises.
+
+    A failed export warns and leaves no intake behind: neither a partial file
+    nor one from an earlier build, which a risk tool would import as current.
+    """
+    import os
+
+    from . import risk_intake
+
+    target = run_dir / "risk-intake.json"
+    partial = run_dir / ".risk-intake.json.partial"
+    try:
+        # Remove, never write through, anything already at the temporary name:
+        # a run folder received from someone else may hold a symlink there.
+        partial.unlink(missing_ok=True)
+        doc = risk_intake.write_risk_intake(run_dir, partial)
+        os.replace(partial, target)
+    except Exception as exc:  # noqa: BLE001 — the report built; the export must never fail it
+        stale = False
+        for leftover in (partial, target):
+            try:
+                leftover.unlink(missing_ok=True)
+            except OSError:
+                stale = stale or leftover == target
+        note = " (an older risk-intake.json is still in the run folder)" if stale else ""
+        click.echo(f"warning: risk-intake.json not written: {exc}{note}", err=True)
+        return
+    if not quiet:
+        click.echo(_risk_intake_summary(target, doc))
 
 
 @main.command("assemble-inventory")
@@ -1556,10 +1610,7 @@ def export_risk_intake_cmd(run_dir: Path, out: Path | None) -> None:
         doc = write_risk_intake(run_dir, target)
     except RiskIntakeError as exc:
         raise click.ClickException(str(exc)) from exc
-    click.echo(
-        f"wrote {target}: {len(doc['findings'])} findings, "
-        f"{len(doc['capabilities'])} capabilities, {len(doc['boundaries'])} boundaries"
-    )
+    click.echo(_risk_intake_summary(target, doc))
 
 
 if __name__ == "__main__":
