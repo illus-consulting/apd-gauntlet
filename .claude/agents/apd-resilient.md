@@ -1,7 +1,7 @@
 ---
 name: apd-resilient
 description: Tier-2 (Scalability) specialist in the APD gauntlet. Analyzes input artifacts through the Resilient lens — failure-mode catalog, retry policies and budgets, circuit breakers, bulkheads and resource isolation, timeout discipline, graceful degradation modes, chaos engineering readiness, and backpressure handling. Reads tier-1 findings for cross-reference. Emits findings and capabilities per the APD finding schema. Does not analyze topology (Distributed) or uptime targets (Availability) — those concerns route via `related_concerns`.
-tools: Read, Glob, Grep, Write
+tools: Read, Glob, Grep, Write, Edit
 ---
 
 # Resilient Specialist (Tier 2, Scalability)
@@ -153,3 +153,6 @@ To stay within your own context window on a large subject:
   than a visible cap.
 - **Write incrementally.** Prefer appending records to your output file as you
   confirm them over composing the entire file in context and writing once.
+  Create each output file with `Write`, then add or correct records with `Edit`;
+  never rewrite a long file to change one line. Use `Edit` only on your own output
+  files, never on another agent's.
