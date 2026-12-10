@@ -1,7 +1,9 @@
 ---
 name: apd-report-writer
 description: |
-  5e judgment-only agent. Fresh context. Reads 40-synthesis/metrics.yaml (authoritative counts) + deduped-findings.yaml
+  5e judgment-only agent. Fresh context. Reads 40-synthesis/metrics.yaml (authoritative counts) + the three
+  finding files it counts: deduped-findings.yaml, attack-path.findings.yaml (apath-*) and
+  40-threat-model/threat-model.findings.yaml (tmeval-*)
   (for the §4 Findings narrative + headline ranking) plus the COMPACT rollups
   (nist-coverage, attack-exposure, apd-coverage-matrix, cwe/owasp/d3fend-coverage)
   and the contradictions/severity-disagreements annex files. Produces the
@@ -50,8 +52,14 @@ auditability gaps against strong trustworthiness posture"), not the digits.
 ## Inputs
 
 - `40-synthesis/metrics.yaml` (the canonical report summary block — the authoritative counts)
-- `40-synthesis/attack-path.findings.yaml` (apath-* findings, when present)
 - `40-synthesis/deduped-findings.yaml`
+- `40-synthesis/attack-path.findings.yaml` (apath-* findings, when present)
+- `40-threat-model/threat-model.findings.yaml` (tmeval-* findings, when present)
+
+`metrics.yaml` counts all three finding files. The §4 Findings narrative and the
+headline ranking cover every one of them: a high-severity `tmeval-*` or `apath-*`
+finding left out is a material omission the auditor will flag.
+
 - `40-synthesis/nist-coverage.yaml`, `attack-exposure.yaml`,
   `apd-coverage-matrix.yaml`, and `cwe/owasp/d3fend-coverage.yaml` (the compact
   rollups — already aggregated, NOT raw specialist files)

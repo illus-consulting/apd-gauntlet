@@ -977,9 +977,12 @@ if (isErr(rl)) {
 // ===========================================================================
 phase('synthesis-report');
 await llmStep('apd-report-writer',
-  'Read 40-synthesis/metrics.yaml + deduped-findings.yaml + attack-path.findings.yaml (apath-*, when present) + ' +
-  'the COMPACT rollups + contradictions/severity-disagreements; rank the headline findings across ' +
-  'BOTH the deduped and apath sets; emit 40-synthesis/advisory-report.md + 40-synthesis/report-data.yaml.',
+  'Read 40-synthesis/metrics.yaml + 40-synthesis/deduped-findings.yaml + ' +
+  '40-synthesis/attack-path.findings.yaml (apath-*, when present) + ' +
+  '40-threat-model/threat-model.findings.yaml (tmeval-*, when present) + ' +
+  'the COMPACT rollups + contradictions/severity-disagreements; metrics.yaml counts ALL THREE finding ' +
+  'sets, so cover and rank the headline findings across the deduped, apath-* and tmeval-* sets; ' +
+  'emit 40-synthesis/advisory-report.md + 40-synthesis/report-data.yaml.',
   { phase: 'synthesis-report', label: 'report-writer-attempt-0' });
 
 phase('synthesis-build');

@@ -741,3 +741,84 @@ def test_mobile_example_audit_passes_after_build_with_mas_coverage(tmp_path):
     cov_maswe = {row["maswe_id"] for row in maswe_cov.get("entries", [])}
     assert {"MASVS-CRYPTO-2", "MASVS-STORAGE-1", "MASVS-AUTH-1"} <= cov_masvs, cov_masvs
     assert {"MASWE-0014", "MASWE-0006", "MASWE-0042"} <= cov_maswe, cov_maswe
+
+
+# --- #63: d3fend_overlay_present compares overlays per edge ------------------
+
+def _set_overlays(dst, source, rendered):
+    """Put ``source`` in defense-graph.yaml and ``rendered`` in data.js."""
+    dg = dst / "40-synthesis" / "defense-graph.yaml"
+    doc = yaml.safe_load(dg.read_text()) or {}
+    doc["bottleneck_overlays"] = source
+    dg.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    _mutate_data_js(dst, lambda d: d["attack_paths"].__setitem__("bottleneck_overlays", rendered))
+
+
+def _empty_overlay(edge_id):
+    """An overlay whose exposed technique has no direct D3FEND counter: valid."""
+    o = _overlay(edge_id)
+    o["candidate_d3fend"] = []
+    o["net_new_d3fend"] = []
+    return o
+
+
+def _d3fend_check(dst):
+    result = audit_report(dst)  # must not raise
+    c = [x for x in result.checks if x["name"] == "d3fend_overlay_present"]
+    assert len(c) == 1, c
+    return c[0]
+
+
+def test_d3fend_overlay_passes_when_an_overlay_has_no_candidates_in_both(tmp_path):
+    dst = _copy_example(tmp_path)
+    overlays = [_overlay("e1"), _empty_overlay("e2")]
+    _set_overlays(dst, overlays, [dict(o) for o in overlays])
+    assert _d3fend_check(dst)["status"] == "pass"
+
+
+def test_d3fend_overlay_fails_and_names_the_edge_rendered_without_its_candidates(tmp_path):
+    dst = _copy_example(tmp_path)
+    _set_overlays(dst, [_overlay("e1"), _overlay("e2")], [_overlay("e1"), _empty_overlay("e2")])
+    check = _d3fend_check(dst)
+    assert check["status"] == "fail"
+    assert "candidate_mismatch_edges=['e2']" in check["detail"], check["detail"]
+    assert "e1" not in check["detail"].split("candidate_mismatch_edges=")[1]
+
+
+def test_d3fend_overlay_fails_when_rendered_candidates_differ_from_the_source(tmp_path):
+    dst = _copy_example(tmp_path)
+    other = _overlay("e1")
+    other["candidate_d3fend"][0]["d3fend_id"] = "D3-OTP"
+    _set_overlays(dst, [_overlay("e1")], [other])
+    check = _d3fend_check(dst)
+    assert check["status"] == "fail"
+    assert "candidate_mismatch_edges=['e1']" in check["detail"], check["detail"]
+
+
+def test_d3fend_overlay_names_missing_and_unexpected_edges(tmp_path):
+    dst = _copy_example(tmp_path)
+    _set_overlays(dst, [_overlay("e1"), _overlay("e2")], [_overlay("e1"), _overlay("e9")])
+    check = _d3fend_check(dst)
+    assert check["status"] == "fail"
+    assert "missing_edges=['e2']" in check["detail"], check["detail"]
+    assert "unexpected_edges=['e9']" in check["detail"], check["detail"]
+
+
+def test_d3fend_overlay_detail_no_longer_reports_candidate_presence(tmp_path):
+    """The old detail said candidate_d3fend_present=False for a correct empty overlay,
+    which the report auditor read as 'candidates missing' and remediated the wrong way."""
+    dst = _copy_example(tmp_path)
+    _set_overlays(dst, [_empty_overlay("e1")], [_empty_overlay("e1")])
+    check = _d3fend_check(dst)
+    assert check["status"] == "pass"
+    assert "candidate_d3fend_present" not in check["detail"]
+
+
+def test_d3fend_overlay_tolerates_malformed_overlay_entries(tmp_path):
+    dst = _copy_example(tmp_path)
+    rendered = [{"candidate_d3fend": "not-a-list"},
+                {"edge_id": ["e1"], "candidate_d3fend": [7, None]}]
+    _set_overlays(dst, [_overlay("e1")], rendered)
+    check = _d3fend_check(dst)
+    assert check["status"] == "fail"
+    assert (dst / "40-synthesis" / "report-audit.yaml").is_file()
