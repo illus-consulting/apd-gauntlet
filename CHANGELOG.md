@@ -96,6 +96,10 @@ All notable changes to this project will be documented in this file. Format base
 
 ### Fixed
 
+- **The report's license notice names the library versions that were bundled.**
+  `vendor-licenses.txt` still listed React 19.3.0, Cytoscape.js 3.34.3 and
+  cytoscape-dagre 4.0.1 after those were bumped, because the build script
+  hard-coded them. It now reads the pinned versions from `package.json`.
 - **The report auditor is told which run to audit, and its definition matches what
   the workflow reads.** The auditor's prompt now gives the run directory and full
   paths; without them it looked for `40-synthesis/` at the repository root and
