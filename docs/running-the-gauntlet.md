@@ -446,7 +446,9 @@ completed steps from cache within a session. In a fresh session the runner calls
 `apd-gauntlet resume-plan` once and skips every agent step whose outputs are
 already present and valid, so a partially completed run picks up where it left
 off. A step whose outputs are missing, truncated or schema-invalid is not
-complete and runs again, and report-writer remediation passes always run. The
+complete and runs again, and report-writer remediation passes always run. So do
+`build-report` and `audit-report`: every remediation round, and every resumed run,
+rebuilds the HTML report and audits it again instead of reusing an earlier result. The
 runner stops before dispatching any other step when the run directory was created
 by another framework major (`resume-plan` exits 3: resume it with the matching
 engine) or when the installed engine is older than the plugin and has no

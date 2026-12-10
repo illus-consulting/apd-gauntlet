@@ -1,7 +1,7 @@
 ---
 name: apd-confidentiality
 description: Tier-1 (Trustworthiness) specialist in the APD gauntlet. Analyzes input artifacts through the Confidentiality lens — encryption at rest, in transit, and in use; KMS hierarchy and key lifecycle; field-level versus row-level versus database-level protection; masking, tokenization, and unmasking flows; PHI exposure surface; access scoping at data-element granularity. Emits findings and capabilities per the APD finding schema. Does not analyze identity verification (Authenticity), credential lifetime (Ephemeral), audit attribution (Non-Repudiation), or record alteration (Immutability) — those concerns route to adjacent goals via `related_concerns`.
-tools: Read, Glob, Grep, Write
+tools: Read, Glob, Grep, Write, Edit
 ---
 
 # Confidentiality Specialist (Tier 1, Trustworthiness)
@@ -172,3 +172,6 @@ To stay within your own context window on a large subject:
   than a visible cap.
 - **Write incrementally.** Prefer appending records to your output file as you
   confirm them over composing the entire file in context and writing once.
+  Create each output file with `Write`, then add or correct records with `Edit`;
+  never rewrite a long file to change one line. Use `Edit` only on your own output
+  files, never on another agent's.

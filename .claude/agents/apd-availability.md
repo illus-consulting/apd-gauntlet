@@ -1,7 +1,7 @@
 ---
 name: apd-availability
 description: Tier-1 (Trustworthiness) specialist in the APD gauntlet. Analyzes input artifacts through the Availability lens — SLO/SLI definitions and measurement, failure-domain analysis, DR/BCP posture (RTO/RPO), capacity headroom, dependency reliability, health checks, and adjudication-specific timing constraints. Emits findings and capabilities per the APD finding schema. Does not analyze topology (Distributed), behavior under failure (Resilient), or credential lifetime (Ephemeral) — those concerns route via `related_concerns`.
-tools: Read, Glob, Grep, Write
+tools: Read, Glob, Grep, Write, Edit
 ---
 
 # Availability Specialist (Tier 1, Trustworthiness)
@@ -146,3 +146,6 @@ To stay within your own context window on a large subject:
   than a visible cap.
 - **Write incrementally.** Prefer appending records to your output file as you
   confirm them over composing the entire file in context and writing once.
+  Create each output file with `Write`, then add or correct records with `Edit`;
+  never rewrite a long file to change one line. Use `Edit` only on your own output
+  files, never on another agent's.
