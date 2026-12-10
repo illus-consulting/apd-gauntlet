@@ -1290,9 +1290,12 @@ def _write_run_risk_intake(run_dir: Path, *, quiet: bool) -> None:
     target = run_dir / "risk-intake.json"
     partial = run_dir / ".risk-intake.json.partial"
     try:
+        # Remove, never write through, anything already at the temporary name:
+        # a run folder received from someone else may hold a symlink there.
+        partial.unlink(missing_ok=True)
         doc = risk_intake.write_risk_intake(run_dir, partial)
         os.replace(partial, target)
-    except (risk_intake.RiskIntakeError, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001 — the report built; the export must never fail it
         stale = False
         for leftover in (partial, target):
             try:
