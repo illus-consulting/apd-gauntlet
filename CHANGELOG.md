@@ -96,6 +96,12 @@ All notable changes to this project will be documented in this file. Format base
 
 ### Fixed
 
+- **The report auditor is told which run to audit, and its definition matches what
+  the workflow reads.** The auditor's prompt now gives the run directory and full
+  paths; without them it looked for `40-synthesis/` at the repository root and
+  could audit another run. Its definition asked for a receipt while the workflow
+  parsed a critique ending in `GATE: pass` or `GATE: fail`; the definition now
+  describes that critique-and-gate message. (#66)
 - **`audit-report` no longer fails a report whose D3FEND overlay correctly has no
   candidates.** `d3fend_overlay_present` now compares overlays per `edge_id`: each
   overlay in `defense-graph.yaml` must reach `data.js` with the same candidate

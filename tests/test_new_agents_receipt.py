@@ -11,10 +11,17 @@ AGENTS = REPO / ".claude" / "agents"
 NEW_AGENTS = ["apd-cluster-adjudicator", "apd-report-writer", "apd-report-auditor"]
 
 
+# The report auditor is the one agent the workflow dispatches without a schema: it
+# returns a critique and a GATE line, not a receipt (tests/test_report_auditor_contract.py).
+RECEIPT_AGENTS = ["apd-cluster-adjudicator", "apd-report-writer"]
+
+
 def test_new_agents_carry_receipt_contract():
     for name in NEW_AGENTS:
         text = (AGENTS / f"{name}.md").read_text()
-        assert RECEIPT_MARKER in text, f"{name}.md missing receipt contract"
+        assert RECEIPT_MARKER in text, f"{name}.md missing its final-message contract"
+    for name in RECEIPT_AGENTS:
+        text = (AGENTS / f"{name}.md").read_text()
         assert "schemas/agent-receipt.schema.json" in text, (
             f"{name}.md must reference the receipt schema"
         )
