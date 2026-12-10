@@ -50,12 +50,14 @@ writeFileSync(join(OUT_DIR, "index.html"), stripped);
 // 4. Source hash of report-template/ JSX + CSS sources (rule lives in source-hash.mjs).
 writeFileSync(join(OUT_DIR, ".source-hash"), computeSourceHash(TEMPLATE_DIR));
 
-// 5. Vendor-licenses.txt.
+// 5. Vendor-licenses.txt. The versions come from package.json (exact pins), so the
+// notice names what was bundled and a dependency bump cannot leave it stale.
+const PINS = JSON.parse(readFileSync(join(HERE, "package.json"), "utf8")).devDependencies;
 writeFileSync(join(OUT_DIR, "vendor-licenses.txt"), [
-  "React 19.3.0 — MIT — https://github.com/facebook/react/blob/main/LICENSE",
-  "Cytoscape.js 3.34.3 — MIT — https://github.com/cytoscape/cytoscape.js/blob/master/LICENSE",
-  "cytoscape-dagre 4.0.1 — MIT — https://github.com/cytoscape/cytoscape.js-dagre/blob/master/LICENSE",
-  "cytoscape-fcose 2.2.0 — MIT — https://github.com/iVis-at-Bilkent/cytoscape.js-fcose/blob/master/LICENSE",
+  `React ${PINS["react"]} — MIT — https://github.com/facebook/react/blob/main/LICENSE`,
+  `Cytoscape.js ${PINS["cytoscape"]} — MIT — https://github.com/cytoscape/cytoscape.js/blob/master/LICENSE`,
+  `cytoscape-dagre ${PINS["cytoscape-dagre"]} — MIT — https://github.com/cytoscape/cytoscape.js-dagre/blob/master/LICENSE`,
+  `cytoscape-fcose ${PINS["cytoscape-fcose"]} — MIT — https://github.com/iVis-at-Bilkent/cytoscape.js-fcose/blob/master/LICENSE`,
   "",
   "Vendored fonts (woff2, latin subset) — SIL Open Font License 1.1",
   "  Newsreader v26 — Production Type / Google Fonts",

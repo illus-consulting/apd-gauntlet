@@ -51,28 +51,39 @@ in this agent — Plan 2 provides only the signal.
 
 ## Outputs
 
-- Faithfulness critique returned to the workflow as the typed gate signal via
-  the receipt (see below). Do NOT write an `auditor_findings` block into
-  `40-synthesis/report-audit.yaml` — that schema is `additionalProperties: false`
-  and has no `auditor_findings` property; writing it would fail `validate
-  --schema-only`.
+- A bounded faithfulness critique and the gate signal, returned as your final
+  message (see below). You write no file. Do NOT write an `auditor_findings`
+  block into `40-synthesis/report-audit.yaml` — that schema is
+  `additionalProperties: false` and has no `auditor_findings` property; writing
+  it would fail `validate --schema-only`.
 
-## Final message (receipt only)
+## Final message (critique and gate)
 
-Your final message back to the run driver is a **receipt, not prose**. Do NOT
-restate the critique narrative — return only the gate signal. Return a compact
-object conforming to `schemas/agent-receipt.schema.json`:
+Your final message back to the run driver is the critique followed by the gate
+line. The workflow reads this message as text: it looks at the gate line to
+decide the semantic gate, and on a fail it hands your critique lines to the
+report writer. You are the one agent that does NOT return a receipt; do not
+wrap the message in one.
 
-```yaml
-agent: apd-report-auditor
-status: ok | blocked | error
-outputs:
-  - path: 40-synthesis/report-audit.yaml
-    schema_valid: true
-counts:
-  blocked: 0
-errors: []   # populate only on status: error
+- At most 8 critique lines, one defect per line, each in this form:
+  `{kind: misleading-severity|material-omission|invented-content, section: <N>, fix: <one line>}`
+- No critique lines when you found no defect.
+- The last line is exactly `GATE: pass` or `GATE: fail`. Write `GATE: pass` only
+  when the structural audit passed and you found no faithfulness defect.
+
+A failing audit:
+
+```text
+{kind: material-omission, section: 4, fix: add the two high-severity tmeval findings to the Findings narrative}
+{kind: misleading-severity, section: 1, fix: the summary calls the posture strong while three critical findings are open}
+GATE: fail
 ```
 
-The driver retains only this receipt; keeping it small is what keeps the run
-within context.
+A passing audit is the gate line alone:
+
+```text
+GATE: pass
+```
+
+Keep it to these lines; the driver retains this message, and keeping it small
+is what keeps the run within context.

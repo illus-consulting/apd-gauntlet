@@ -1026,9 +1026,15 @@ for (let i = 0; i <= 2; i++) {
     reportAudit: true,
     alwaysRun: true,
     outputs: runDir + '/40-synthesis/report-audit.yaml' });
+  // The auditor is dispatched with agent(), not llmStep(), so it does not get llmStep's
+  // "The run directory is ..." line: state it here, with full paths (#66). Without it the
+  // auditor looked for 40-synthesis/ at the repo root and could audit another run.
   const auditorPrompt =
-    'Read ONLY 40-synthesis/report-audit.yaml + the rendered advisory-report.md + report-data.yaml ' +
-    'editorial blocks (NEVER data.js). Judge semantic faithfulness (misleading-severity / material-' +
+    'The run directory is ' + runDir + '. Read ONLY ' +
+    runDir + '/40-synthesis/report-audit.yaml' + ' + the rendered ' +
+    runDir + '/40-synthesis/advisory-report.md' + ' + the editorial blocks of ' +
+    runDir + '/40-synthesis/report-data.yaml' + ' ' +
+    '(NEVER data.js). Judge semantic faithfulness (misleading-severity / material-' +
     'omission / invented-content). Emit a BOUNDED critique: at most 8 lines, each ' +
     '{kind: misleading-severity|material-omission|invented-content, section: <N>, fix: <one line>}. ' +
     'End your message with the literal "GATE: pass" or "GATE: fail".' +

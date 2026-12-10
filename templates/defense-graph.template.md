@@ -46,6 +46,7 @@ bottleneck_overlays:
     net_new_d3fend:
       - "D3-AL"                        # candidate D3FEND IDs with no existing capability backing
       - "D3-AM"
+    unmapped_attack_techniques: []     # exposed techniques no candidate counters (see below)
 
 summary:
   bottleneck_edge_count: 0
@@ -103,6 +104,21 @@ already implement that D3FEND technique.
 - `capability_ids[]` — at least one full capability ID per the
   `capability.schema.json` pattern (e.g. `auth-cap-<sha8>`,
   `intg-cap-<sha8>`).
+
+### `bottleneck_overlays[*].unmapped_attack_techniques`
+
+The exposed ATT&CK techniques that **no** `candidate_d3fend` entry counters;
+`[]` when every exposed technique has a counter. The D3FEND lookup is exact, so
+a parent technique that D3FEND maps only at sub-technique level lands here
+rather than inheriting its sub-techniques' counters. Each entry:
+
+- `technique` — the exposed ATT&CK technique with no direct counter.
+- `mapped_sub_techniques[]` — its sub-techniques that D3FEND does map (sorted);
+  `[]` when D3FEND maps nothing at any level.
+
+The HTML report shows these on the overlay card, with the sub-techniques to cite
+to get candidate defenses. Optional in the schema: runs made before this field
+existed omit it.
 
 ### `bottleneck_overlays[*].net_new_d3fend`
 

@@ -8209,7 +8209,9 @@ window.APD_DATA = {
     "summary": {
       "total_paths": 75,
       "total_pairs": 3,
-      "bottleneck_count": 0
+      "bottleneck_count": 0,
+      "truncated_pairs": 3,
+      "max_paths_per_pair": 25
     },
     "asset_graph_summary": {
       "node_count": 16,

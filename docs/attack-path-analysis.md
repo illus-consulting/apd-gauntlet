@@ -175,7 +175,9 @@ The output is **always** top-N per pair: paths are sorted by descending
 and truncated at `max_paths_per_pair`. When truncation happens the
 `attack-path-report.md` headline summary calls it out explicitly
 ("**3** pair(s) truncated at `max_paths_per_pair=25`"); the analyzer
-never claims an exhaustive enumeration.
+never claims an exhaustive enumeration. The HTML report says so too: the
+Attack paths screen shows a notice with the number of pairs that hit the cap,
+because the path counts and the bottleneck ranking are then lower bounds.
 
 ### Bounded findings (always on)
 

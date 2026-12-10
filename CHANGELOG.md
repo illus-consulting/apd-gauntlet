@@ -6,6 +6,19 @@ All notable changes to this project will be documented in this file. Format base
 
 ### Added
 
+- **Overlays name the ATT&CK techniques with no direct D3FEND counter.** Each
+  bottleneck overlay in `defense-graph.yaml` carries `unmapped_attack_techniques`:
+  the exposed techniques no candidate counters, each with the sub-techniques
+  D3FEND does map. The lookup stays exact (a parent never inherits its
+  sub-techniques' counters). The HTML report shows the gap on the overlay card
+  ("D3FEND maps T1565 only at sub-technique level …") where it used to show an
+  empty row, and `audit-report` checks that the report carries what the defense
+  graph recorded. (#64)
+- **The HTML report says when attack-path enumeration was cut off.** When any
+  (attacker, crown jewel) pair hit `max_paths_per_pair`, the Attack paths screen
+  shows how many did and that path counts and bottleneck rankings are lower
+  bounds. `data.js` `attack_paths.summary` gains `truncated_pairs` and
+  `max_paths_per_pair`. (#71)
 - **Risk-assessment intake export.** `apd-gauntlet export-risk-intake <run-dir>`
   writes `risk-intake.json` (`apd-gauntlet-risk-intake/1`): the run's trust
   boundaries, post-synthesis findings with severity, evidence pointers and
@@ -96,6 +109,16 @@ All notable changes to this project will be documented in this file. Format base
 
 ### Fixed
 
+- **The report's license notice names the library versions that were bundled.**
+  `vendor-licenses.txt` still listed React 19.3.0, Cytoscape.js 3.34.3 and
+  cytoscape-dagre 4.0.1 after those were bumped, because the build script
+  hard-coded them. It now reads the pinned versions from `package.json`.
+- **The report auditor is told which run to audit, and its definition matches what
+  the workflow reads.** The auditor's prompt now gives the run directory and full
+  paths; without them it looked for `40-synthesis/` at the repository root and
+  could audit another run. Its definition asked for a receipt while the workflow
+  parsed a critique ending in `GATE: pass` or `GATE: fail`; the definition now
+  describes that critique-and-gate message. (#66)
 - **`audit-report` no longer fails a report whose D3FEND overlay correctly has no
   candidates.** `d3fend_overlay_present` now compares overlays per `edge_id`: each
   overlay in `defense-graph.yaml` must reach `data.js` with the same candidate
