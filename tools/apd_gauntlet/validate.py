@@ -1048,22 +1048,46 @@ def _deduped_record_ids(run_dir: pathlib.Path, kind: str) -> set[str]:
     reported "not found" as usual. Records come from the shared
     ``extract_records`` rule (singular or plural root key, per-record wrappers).
     """
-    root_key = RECORD_KINDS[kind][1]
-    path = run_dir / "40-synthesis" / f"deduped-{_PLURAL_ROOT[root_key]}.yaml"
-    if not path.is_file():
-        return set()
-    try:
-        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (yaml.YAMLError, OSError, UnicodeDecodeError):
-        return set()
-    if not isinstance(doc, dict):
-        return set()
     ids: set[str] = set()
-    for rec in extract_records(doc, root_key):
+    for rec in _deduped_records(run_dir, kind)[1]:
         rid = rec.get("id")
         if isinstance(rid, str) and rid:
             ids.add(rid)
     return ids
+
+
+def _deduped_records(
+    run_dir: pathlib.Path, kind: str
+) -> tuple[pathlib.Path, list[dict[str, Any]]]:
+    """Return the path of ``40-synthesis/deduped-<plural>.yaml`` and its records.
+
+    Same tolerance as :func:`_deduped_record_ids`: a missing, unreadable or
+    malformed file gives no records instead of raising.
+    """
+    root_key = RECORD_KINDS[kind][1]
+    path = run_dir / "40-synthesis" / f"deduped-{_PLURAL_ROOT[root_key]}.yaml"
+    if not path.is_file():
+        return path, []
+    try:
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (yaml.YAMLError, OSError, UnicodeDecodeError):
+        return path, []
+    if not isinstance(doc, dict):
+        return path, []
+    return path, [rec for rec in extract_records(doc, root_key) if isinstance(rec, dict)]
+
+
+def _unknown_boundaries(record: dict[str, Any], boundary_ids: set[str]) -> list[str]:
+    """The ``trust_boundaries`` of ``record`` that the inventory does not hold.
+
+    A value that is not a string is left to the schema pass: it names nothing to
+    resolve, and an unhashable one would raise on the set lookup.
+    """
+    named = record.get("trust_boundaries")
+    return [
+        ref for ref in (named if isinstance(named, list) else [])
+        if isinstance(ref, str) and ref not in boundary_ids
+    ]
 
 
 def _inventory_boundary_ids(run_dir: pathlib.Path) -> set[str]:
@@ -1169,17 +1193,15 @@ def run_cross_file_pass(
                     Violation(path, rid, f"evidence[{i}].artifact '{art}' not in intake brief")
                 )
         if kind == "finding":
-            named = record.get("trust_boundaries")
-            for ref in named if isinstance(named, list) else []:
-                if ref not in boundary_ids:
-                    report.errors.append(
-                        Violation(
-                            path,
-                            rid,
-                            f"trust_boundaries '{ref}' not found in "
-                            "00-context/asset-inventory.yaml",
-                        )
+            for ref in _unknown_boundaries(record, boundary_ids):
+                report.errors.append(
+                    Violation(
+                        path,
+                        rid,
+                        f"trust_boundaries '{ref}' not found in "
+                        "00-context/asset-inventory.yaml",
                     )
+                )
         own_kind_ids = finding_ids if kind == "finding" else capability_ids
         for ref in record.get("cross_references", []):
             if ref not in own_kind_ids:
@@ -1187,6 +1209,22 @@ def run_cross_file_pass(
         for ref in record.get("merged_from", []):
             if ref not in own_kind_ids:
                 report.errors.append(Violation(path, rid, f"merged_from {ref} not found"))
+
+    # The deduped findings name boundaries too (a merge unions its sources' and may
+    # add more; the synthesizer fallback writes the file itself). The glob above
+    # never sees that file, and export-risk-intake reads it, so an unknown boundary
+    # there would reach the risk intake as a dangling reference.
+    deduped_path, deduped_findings = _deduped_records(run_dir, "finding")
+    for record in deduped_findings:
+        for ref in _unknown_boundaries(record, boundary_ids):
+            report.errors.append(
+                Violation(
+                    deduped_path,
+                    record.get("id") if isinstance(record.get("id"), str) else None,
+                    f"trust_boundaries '{ref}' not found in "
+                    "00-context/asset-inventory.yaml",
+                )
+            )
 
     # Re-run the maturity-vs-evidence lint with the real tech-plan set.
     if tech_plan_artifacts:

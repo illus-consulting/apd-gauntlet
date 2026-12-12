@@ -105,6 +105,29 @@ All notable changes to this project will be documented in this file. Format base
   the `Edit` tool. Their definitions already told them to add records as they go,
   which `Write` alone cannot do, so a one-line correction meant rewriting the whole
   file. (#70)
+- **`export-risk-intake` replaces its target and never writes through it.** The
+  intake is written to a new file beside the target and renamed over it. A run
+  folder received from someone else can hold `risk-intake.json` as a link to a
+  file elsewhere; the standalone command used to write through that link, and
+  only `build-report` was protected. A failed export now leaves an existing
+  intake as it was.
+- **`validate` checks the boundaries the deduped findings name.** The cross-file
+  pass resolved `trust_boundaries` only on the lens findings, so an unknown
+  boundary on a merged finding, or one the synthesizer fallback wrote, passed
+  and reached the risk intake as a dangling reference. It also no longer stops
+  with a `TypeError` on a `trust_boundaries` entry that is not a string; the
+  schema pass reports that value.
+- **Overlays look up the sub-technique a finding cites.** A finding's ATT&CK
+  mapping carries the parent in `technique` and the specific id in
+  `sub_technique`, and D3FEND often maps only the latter. The overlay looked up
+  the parent alone, found nothing, and told the reader to cite the sub-technique
+  the finding already cites. `exposed_attack_techniques` now lists both ids, the
+  sub-technique's counters are candidates, and a parent is a gap only when
+  neither it nor its cited sub-technique has a counter.
+- **`audit-report` compares the sub-techniques an overlay tells the reader to
+  cite.** The parity check compared only the unmapped technique ids, so a report
+  that lost `mapped_sub_techniques` passed while showing "no mapping at any
+  level".
 
 ## v1.7.1 — 2026-10-17
 

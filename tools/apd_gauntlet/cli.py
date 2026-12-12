@@ -1326,25 +1326,19 @@ def _write_run_risk_intake(run_dir: Path, *, quiet: bool) -> None:
     A failed export warns and leaves no intake behind: neither a partial file
     nor one from an earlier build, which a risk tool would import as current.
     """
-    import os
-
     from . import risk_intake
 
     target = run_dir / "risk-intake.json"
-    partial = run_dir / ".risk-intake.json.partial"
     try:
-        # Remove, never write through, anything already at the temporary name:
-        # a run folder received from someone else may hold a symlink there.
-        partial.unlink(missing_ok=True)
-        doc = risk_intake.write_risk_intake(run_dir, partial)
-        os.replace(partial, target)
+        # write_risk_intake replaces the file and never writes through what is
+        # there: a run folder received from someone else may hold a symlink.
+        doc = risk_intake.write_risk_intake(run_dir, target)
     except Exception as exc:  # noqa: BLE001 — the report built; the export must never fail it
         stale = False
-        for leftover in (partial, target):
-            try:
-                leftover.unlink(missing_ok=True)
-            except OSError:
-                stale = stale or leftover == target
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            stale = True
         note = " (an older risk-intake.json is still in the run folder)" if stale else ""
         click.echo(f"warning: risk-intake.json not written: {exc}{note}", err=True)
         return

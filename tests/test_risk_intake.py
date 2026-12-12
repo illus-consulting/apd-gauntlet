@@ -141,3 +141,86 @@ def test_cli_fails_cleanly_before_synthesis(tmp_path):
     result = CliRunner().invoke(main, ["export-risk-intake", str(run)])
     assert result.exit_code != 0
     assert "deduped-findings.yaml" in result.output
+
+
+# --- the standalone export never writes through what is already at the target ---
+
+def _partials(folder: Path) -> list[str]:
+    return sorted(p.name for p in folder.iterdir() if p.name.endswith(".partial"))
+
+
+@pytest.mark.parametrize("explicit_out", [False, True])
+def test_cli_does_not_write_through_a_planted_symlink(tmp_path, explicit_out):
+    """A run folder received from someone else may hold risk-intake.json as a link
+    to a file elsewhere; the export must replace the link, not write through it."""
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("keep me", encoding="utf-8")
+    target = run / "risk-intake.json"
+    target.symlink_to(outside)
+    args = ["export-risk-intake", str(run)] + (["--out", str(target)] if explicit_out else [])
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, result.output
+    assert outside.read_text(encoding="utf-8") == "keep me"
+    assert target.is_file() and not target.is_symlink()
+    assert json.loads(target.read_text(encoding="utf-8"))["schema"] == INTAKE_SCHEMA
+    assert _partials(run) == []
+
+
+def test_cli_replaces_an_existing_file_and_leaves_no_temporary_file(tmp_path):
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    (run / "risk-intake.json").write_text("old", encoding="utf-8")
+    result = CliRunner().invoke(main, ["export-risk-intake", str(run)])
+    assert result.exit_code == 0, result.output
+    assert json.loads((run / "risk-intake.json").read_text(encoding="utf-8"))["schema"] == (
+        INTAKE_SCHEMA)
+    assert _partials(run) == []
+
+
+def test_failed_export_keeps_the_existing_file_and_leaves_no_temporary_file(tmp_path):
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    (run / "risk-intake.json").write_text("old", encoding="utf-8")
+    (run / "40-synthesis" / "deduped-findings.yaml").unlink()
+    result = CliRunner().invoke(main, ["export-risk-intake", str(run)])
+    assert result.exit_code != 0
+    assert (run / "risk-intake.json").read_text(encoding="utf-8") == "old"
+    assert _partials(run) == []
+
+
+def test_a_write_that_fails_part_way_leaves_the_old_file_and_no_temporary_file(
+    tmp_path, monkeypatch
+):
+    import os
+
+    from apd_gauntlet import risk_intake
+
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    target = run / "risk-intake.json"
+    target.write_text("old", encoding="utf-8")
+
+    def refuse(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "replace", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        risk_intake.write_risk_intake(run, target)
+    assert target.read_text(encoding="utf-8") == "old"
+    assert _partials(run) == []
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "umask"), reason="no umask")
+def test_written_file_has_the_permissions_an_ordinary_new_file_gets(tmp_path):
+    import os
+
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    plain = tmp_path / "plain.txt"
+    plain.write_text("x", encoding="utf-8")
+    result = CliRunner().invoke(main, ["export-risk-intake", str(run)])
+    assert result.exit_code == 0, result.output
+    written = os.stat(run / "risk-intake.json").st_mode & 0o777
+    assert written == os.stat(plain).st_mode & 0o777
