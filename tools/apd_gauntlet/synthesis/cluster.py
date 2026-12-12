@@ -8,6 +8,11 @@ Detects three signals (NEVER shared control mappings — that over-groups):
 
 Groups via union-find over the signal graph, then bounds group size so the
 adjudicator's context stays small. Findings and capabilities cluster separately.
+
+The candidates file is the adjudicator's only corpus input, so it also carries the
+run's trust boundaries (id, name, the names of the assets each crosses, from
+00-context/asset-inventory.yaml) and each member's own ``trust_boundaries``: the
+adjudicator may add a listed boundary to a merged finding (``added_trust_boundaries``).
 """
 from __future__ import annotations
 
@@ -16,6 +21,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from .coverage_logic import extract_ids_from_mapping, normalize_nist_ids
 from .loader import load_corpus
@@ -29,6 +36,37 @@ _TOKEN_RE = re.compile(r"[a-z0-9]+")
 @dataclass
 class CandidateResult:
     groups: list[dict[str, Any]] = field(default_factory=list)
+    trust_boundaries: list[dict[str, Any]] = field(default_factory=list)
+
+
+def boundary_catalog(run_dir: Path) -> list[dict[str, Any]]:
+    """The run's trust boundaries as the adjudicator sees them: id, name, crossed asset names.
+
+    Read from ``00-context/asset-inventory.yaml`` in file order. A missing or malformed
+    inventory gives an empty list; an entry without a ``boundary_id`` is skipped, and a
+    crossed asset id the inventory does not name is shown as the id itself.
+    """
+    path = run_dir / "00-context" / "asset-inventory.yaml"
+    try:
+        inv = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
+    except (yaml.YAMLError, OSError, UnicodeDecodeError):
+        inv = None
+    if not isinstance(inv, dict):
+        return []
+    names = {
+        a["asset_id"]: str(a.get("name") or a["asset_id"])
+        for a in inv.get("assets") or []
+        if isinstance(a, dict) and isinstance(a.get("asset_id"), str)
+    }
+    out: list[dict[str, Any]] = []
+    for b in inv.get("trust_boundaries") or []:
+        if not isinstance(b, dict) or not isinstance(b.get("boundary_id"), str):
+            continue
+        crosses = [names.get(x, x) for x in b.get("crosses") or [] if isinstance(x, str)]
+        out.append(
+            {"boundary_id": b["boundary_id"], "name": str(b.get("name") or ""), "crosses": crosses}
+        )
+    return out
 
 
 def _title_tokens(title: str) -> set[str]:
@@ -95,6 +133,7 @@ def _member_view(rec: dict[str, Any]) -> dict[str, Any]:
         "summary": rec.get("summary", "") or rec.get("description", ""),
         "first_evidence": _first_evidence(rec),
         "related_concerns": list(rec.get("related_concerns") or []),
+        "trust_boundaries": [str(t) for t in rec.get("trust_boundaries") or []],
         "mapping_ids": {
             "nist": normalize_nist_ids(extract_ids_from_mapping(cm.get("nist_800_53r5"))),
             "attack": extract_ids_from_mapping(cm.get("mitre_attack"), "technique"),
@@ -170,4 +209,4 @@ def build_candidates(run_dir: Path, *, max_group_size: int = 8) -> CandidateResu
         }
         for g in sorted(all_groups, key=lambda g: g["group_id"])
     ]
-    return CandidateResult(groups=ordered)
+    return CandidateResult(groups=ordered, trust_boundaries=boundary_catalog(run_dir))

@@ -31,6 +31,7 @@ from typing import Any
 
 import yaml
 
+from ..validate import _inventory_boundary_ids
 from .loader import load_corpus
 
 _SEV_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "informational": 4}
@@ -241,6 +242,34 @@ def _members_for(doc: dict[str, Any], decision: dict[str, Any]) -> list[str]:
     return list((doc.get("_members") or {}).get(decision.get("group_id"), []))
 
 
+def _merged_boundaries(
+    decision: dict[str, Any],
+    sources: list[dict[str, Any]],
+    known: set[str],
+    result: ApplyResult,
+) -> list[str]:
+    """The merged finding's trust boundaries: its sources' union plus the adjudicator's additions.
+
+    An added id the asset inventory does not contain is dropped and reported in
+    rejected-records (non-blocking, like an unresolved merge): the adjudicator may only
+    add boundaries listed in cluster-candidates.yaml, which come from that inventory.
+    """
+    out = set(_sorted_union(sources, ("trust_boundaries",)))
+    group_id = decision.get("group_id", "unknown")
+    for tb in decision.get("added_trust_boundaries") or []:
+        if tb in known:
+            out.add(tb)
+        else:
+            result.rejected.append({
+                "id": group_id, "category": "failed_validation",
+                "reason": (
+                    f"merge group {group_id}: added trust boundary {tb} is not in "
+                    "00-context/asset-inventory.yaml; dropped"
+                ),
+            })
+    return sorted(out)
+
+
 def apply_clusters(run_dir: Path) -> ApplyResult:
     doc = _load_decisions(run_dir)
     # F4: apply-clusters runs BEFORE tier-4 (tmeval/apath). Exclude the tier-4
@@ -251,6 +280,7 @@ def apply_clusters(run_dir: Path) -> ApplyResult:
     # so including them here would only risk double-rendering them.
     findings_by_id, capabilities = load_corpus(run_dir, include_attack_path=False)
     caps_by_id = {c["id"]: c for c in capabilities if "id" in c}
+    known_boundaries = _inventory_boundary_ids(run_dir)
 
     result = ApplyResult()
     consumed: set[str] = set()
@@ -339,6 +369,9 @@ def apply_clusters(run_dir: Path) -> ApplyResult:
             related = sorted({c for s in sources for c in (s.get("related_concerns") or [])})
             if related:
                 merged["related_concerns"] = related
+            boundaries = _merged_boundaries(decision, sources, known_boundaries, result)
+            if boundaries:
+                merged["trust_boundaries"] = boundaries
             result.findings.append(merged)
             # Emit a severity-disagreement when lens severities differ OR the
             # adjudicator elevated above the cluster max.

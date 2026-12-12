@@ -133,6 +133,17 @@ function AttackPaths({ data, onOpenFinding, focusPathId = null }) {
       <div className="section-eyebrow">§ Attack paths — §1.4 v1.4 enumeration</div>
       <h2 className="section-title">Attacker → Crown jewel paths · {ap.summary.total_pairs} pairs · {ap.summary.total_paths} paths · {ap.summary.bottleneck_count} bottleneck edges</h2>
 
+      {/* Truncation notice (#71). Enumeration stops at max_paths_per_pair for each
+          (attacker, crown jewel) pair, so once any pair hit the cap the counts above
+          and the bottleneck ranking are lower bounds. Absent when nothing was cut. */}
+      {ap.summary.truncated_pairs > 0 && (
+        <p className="empty-state empty-state--info" role="note">
+          <strong>{ap.summary.truncated_pairs} of {ap.summary.total_pairs} pair{ap.summary.total_pairs !== 1 ? "s" : ""}</strong>{" "}
+          hit the {ap.summary.max_paths_per_pair != null ? `${ap.summary.max_paths_per_pair}-path` : "per-pair path"} cap.{" "}
+          Path counts and bottleneck rankings are lower bounds.
+        </p>
+      )}
+
       {/* Asset graph summary banner */}
       <div style={{
         fontFamily: "var(--font-mono)",
@@ -383,8 +394,30 @@ function AttackPaths({ data, onOpenFinding, focusPathId = null }) {
                   const did = typeof d === "string" ? d : d.d3fend_id;
                   return <TaxonomyTag key={did} id={did} />;
                 })}
+                {!o.candidate_d3fend?.length && <span className="mono" style={{ color: "var(--ink-3)" }}>(none)</span>}
               </div>
             </div>
+            {/* Techniques no candidate counters (#64). The D3FEND lookup is exact: a
+                parent technique never inherits its sub-techniques' counters, so say
+                which sub-techniques D3FEND does map instead of showing nothing. */}
+            {(o.unmapped_attack_techniques || []).length > 0 && (
+              <div className="overlay-card__row">
+                <div className="overlay-card__label">No direct D3FEND mapping</div>
+                <div>
+                  {o.unmapped_attack_techniques.map((u) => (
+                    <div key={u.technique} style={{ fontSize: "var(--text-xs)", color: "var(--ink-2)", lineHeight: 1.6 }}>
+                      {(u.mapped_sub_techniques || []).length > 0 ? (
+                        <>D3FEND maps <span className="mono">{u.technique}</span> only at sub-technique level
+                          {" "}(<span className="mono">{u.mapped_sub_techniques.join(", ")}</span>).
+                          {" "}Cite a sub-technique to get candidate defenses.</>
+                      ) : (
+                        <><span className="mono">{u.technique}</span> has no D3FEND mapping at any level.</>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="overlay-card__row">
               <div className="overlay-card__label">Net-new D3FEND</div>
               <div className="tagrow">
@@ -395,7 +428,11 @@ function AttackPaths({ data, onOpenFinding, focusPathId = null }) {
                   const did = typeof d === "string" ? d : d.d3fend_id;
                   return <TaxonomyTag key={did} id={did} />;
                 })}
-                {!o.net_new_d3fend?.length && <span className="mono" style={{ color: "var(--ink-3)" }}>(all candidates backed)</span>}
+                {!o.net_new_d3fend?.length && (
+                  <span className="mono" style={{ color: "var(--ink-3)" }}>
+                    {o.candidate_d3fend?.length ? "(all candidates backed)" : "(none)"}
+                  </span>
+                )}
               </div>
             </div>
           </div>

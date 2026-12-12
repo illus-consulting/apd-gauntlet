@@ -311,6 +311,59 @@ The 2.0 line adds optional decision models and local CLI, TUI and web apps.
   (`apath-*`, `tmeval-*`) are never deduped, so they count in both numbers. The
   committed examples keep their old values until they are rerun.
 
+## [Unreleased] — 1.7 line (`main`)
+
+Merged forward from `main`; these changes are also on the 2.0 line.
+
+### Added
+
+- **Overlays name the ATT&CK techniques with no direct D3FEND counter.** Each
+  bottleneck overlay in `defense-graph.yaml` carries `unmapped_attack_techniques`:
+  the exposed techniques no candidate counters, each with the sub-techniques
+  D3FEND does map. The lookup stays exact (a parent never inherits its
+  sub-techniques' counters). The HTML report shows the gap on the overlay card
+  ("D3FEND maps T1565 only at sub-technique level …") where it used to show an
+  empty row, and `audit-report` checks that the report carries what the defense
+  graph recorded. (#64)
+- **The HTML report says when attack-path enumeration was cut off.** When any
+  (attacker, crown jewel) pair hit `max_paths_per_pair`, the Attack paths screen
+  shows how many did and that path counts and bottleneck rankings are lower
+  bounds. `data.js` `attack_paths.summary` gains `truncated_pairs` and
+  `max_paths_per_pair`. (#71)
+- **Risk-assessment intake export.** `apd-gauntlet export-risk-intake <run-dir>`
+  writes `risk-intake.json` (`apd-gauntlet-risk-intake/1`): the run's trust
+  boundaries, post-synthesis findings with severity, evidence pointers and
+  framework identifiers, the deduped capabilities, and attack-path counts. A
+  risk-assessment tool can import it as a draft register. The file carries no
+  likelihood, loss or risk rating and is reproducible for a given run. See
+  [docs/risk-intake-export.md](docs/risk-intake-export.md).
+- **`trust_boundaries` on findings.** A finding may list the `boundary_id`
+  values from the asset inventory that it sits on. The field is optional.
+  `validate` rejects an id the inventory does not contain, and a merged finding
+  carries the union of its sources' boundaries.
+- **Specialists and the cluster adjudicator place findings on boundaries.** The
+  nine specialists read `00-context/asset-inventory.yaml` and, under a new
+  evidence-discipline rule, set `trust_boundaries` only when their evidence puts
+  the concern on a listed crossing. `cluster-candidates.yaml` now carries the
+  run's boundary list and each member's boundaries, and a merge decision may add
+  listed boundaries the members missed (`added_trust_boundaries`); apply-clusters
+  drops, and reports in `rejected-records.yaml`, an added id the inventory lacks.
+- **`build-report` writes the risk intake.** After the report builds,
+  `apd-gauntlet build-report <run-dir>` writes `<run-dir>/risk-intake.json`, so a
+  finished run already holds the file a risk-assessment tool imports. Rebuilding
+  replaces it. If the export fails, the report still succeeds, a warning names
+  the reason, and no intake is left in the run folder. `--no-risk-intake` skips
+  it. With `--out` the intake is not written and `build-report` prints the
+  `export-risk-intake` command instead. `export-risk-intake` is unchanged.
+
+### Changed
+
+- **Design plans, specs and audits are local-only.** `docs/superpowers/` and
+  `docs/audits/` are no longer tracked. References to them in `CONTRIBUTING.md`,
+  ADR-0022, `docs/adapting-to-other-domains.md`, the deprecated
+  `apd-orchestrator` agent and the report template were removed or reworded.
+  (#79)
+
 ## v1.7.1 — 2026-10-17
 
 ### Added
@@ -359,6 +412,37 @@ The 2.0 line adds optional decision models and local CLI, TUI and web apps.
 
 ### Fixed
 
+- **The report's license notice names the library versions that were bundled.**
+  `vendor-licenses.txt` still listed React 19.3.0, Cytoscape.js 3.34.3 and
+  cytoscape-dagre 4.0.1 after those were bumped, because the build script
+  hard-coded them. It now reads the pinned versions from `package.json`.
+- **The report auditor is told which run to audit, and its definition matches what
+  the workflow reads.** The auditor's prompt now gives the run directory and full
+  paths; without them it looked for `40-synthesis/` at the repository root and
+  could audit another run. Its definition asked for a receipt while the workflow
+  parsed a critique ending in `GATE: pass` or `GATE: fail`; the definition now
+  describes that critique-and-gate message. (#66)
+- **`audit-report` no longer fails a report whose D3FEND overlay correctly has no
+  candidates.** `d3fend_overlay_present` now compares overlays per `edge_id`: each
+  overlay in `defense-graph.yaml` must reach `data.js` with the same candidate
+  D3FEND ids, and an empty list on both sides passes. It required every overlay to
+  have candidates, so a run with one such overlay was blocked however often the
+  report was rebuilt. A failure now names the missing, unexpected and mismatched
+  edges. (#63)
+- **The report writer is told to read the threat-model findings.** Its prompt and
+  definition name `40-threat-model/threat-model.findings.yaml` (`tmeval-*`)
+  alongside the deduped and attack-path findings, so its narrative covers every
+  finding `metrics.yaml` counts. A test ties that list to the files the rollup
+  loads. (#65)
+- **The report remediation loop rebuilds and re-audits.** Every `build-report` and
+  `audit-report` step in the workflow now always runs. They were skipped once their
+  outputs existed, so after a failed first audit the remediation rounds rebuilt
+  nothing, re-read the stale audit and could never pass, and re-running after fixing
+  the cause failed the same way. A resumed run now rebuilds the report too. (#62)
+- **Lens specialists can edit their own output files.** The nine lens agents list
+  the `Edit` tool. Their definitions already told them to add records as they go,
+  which `Write` alone cannot do, so a one-line correction meant rewriting the whole
+  file. (#70)
 - **A resumed run decides agent skips from the new `apd-gauntlet resume-plan`
   command, and agent prompts no longer carry a resume guard they cannot run.**
   The read-only `apd-gauntlet resume-plan <run-dir> [--json]` reports, for each

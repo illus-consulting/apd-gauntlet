@@ -1018,13 +1018,20 @@ if (advisoryFailed.length) {
 // ===========================================================================
 phase('synthesis-report');
 await llmStep('apd-report-writer',
-  'Read 40-synthesis/metrics.yaml + deduped-findings.yaml + attack-path.findings.yaml (apath-*, when present) + ' +
-  'the COMPACT rollups + contradictions/severity-disagreements; rank the headline findings across ' +
-  'BOTH the deduped and apath sets; emit 40-synthesis/advisory-report.md + 40-synthesis/report-data.yaml.',
+  'Read 40-synthesis/metrics.yaml + 40-synthesis/deduped-findings.yaml + ' +
+  '40-synthesis/attack-path.findings.yaml (apath-*, when present) + ' +
+  '40-threat-model/threat-model.findings.yaml (tmeval-*, when present) + ' +
+  'the COMPACT rollups + contradictions/severity-disagreements; metrics.yaml counts ALL THREE finding ' +
+  'sets, so cover and rank the headline findings across the deduped, apath-* and tmeval-* sets; ' +
+  'emit 40-synthesis/advisory-report.md + 40-synthesis/report-data.yaml.',
   { phase: 'synthesis-report', label: 'report-writer-attempt-0' });
 
 phase('synthesis-build');
+// Every build-report and audit-report step is alwaysRun (#62). Guarded, they are skipped as
+// soon as report-html/data.js and report-audit.yaml exist, so a remediation round rebuilt
+// nothing and re-read attempt 0's stale audit. Both commands are deterministic and take seconds.
 let build = await pyStep('build-report', { phase: 'synthesis-build', label: 'build-report-attempt-0',
+  alwaysRun: true,
   outputs: runDir + '/40-synthesis/report-html/data.js, build-manifest.txt' });
 // build-report exit 1 surviving one 5e regenerate -> fallback (synthesizer rewrites report-data.yaml).
 if (isErr(build) && !fellBack) {
@@ -1033,6 +1040,7 @@ if (isErr(build) && !fellBack) {
     'Regenerate 40-synthesis/report-data.yaml + advisory-report.md (the prior build failed).',
     { phase: 'synthesis-report', label: 'report-writer-attempt-build-fix' });
   build = await pyStep('build-report', { phase: 'synthesis-build', label: 'build-report-attempt-build-fix',
+    alwaysRun: true,
     outputs: runDir + '/40-synthesis/report-html/data.js' });
   if (isErr(build)) {
     log('build-report: still failing — dispatching synthesizer fallback to rewrite report-data.yaml.');
@@ -1040,6 +1048,7 @@ if (isErr(build) && !fellBack) {
       'from the tier corpus, then STOP.',
       { agentType: 'apd-synthesizer', phase: 'synthesis-build', label: 'synthesizer-fallback-build' });
     build = await pyStep('build-report', { phase: 'synthesis-build', label: 'build-report-attempt-postfallback',
+      alwaysRun: true,
       outputs: runDir + '/40-synthesis/report-html/data.js' });
   }
 }
@@ -1057,10 +1066,17 @@ for (let i = 0; i <= 2; i++) {
   attempts.audit_iterations = i + 1;
   const audit = await pyStep('audit-report', { phase: 'synthesis-audit', label: 'audit-report-attempt-' + i,
     reportAudit: true,
+    alwaysRun: true,
     outputs: runDir + '/40-synthesis/report-audit.yaml' });
+  // The auditor is dispatched with agent(), not llmStep(), so it does not get llmStep's
+  // "The run directory is ..." line: state it here, with full paths (#66). Without it the
+  // auditor looked for 40-synthesis/ at the repo root and could audit another run.
   const auditorPrompt =
-    'Read ONLY 40-synthesis/report-audit.yaml + the rendered advisory-report.md + report-data.yaml ' +
-    'editorial blocks (NEVER data.js). Judge semantic faithfulness (misleading-severity / material-' +
+    'The run directory is ' + runDir + '. Read ONLY ' +
+    runDir + '/40-synthesis/report-audit.yaml' + ' + the rendered ' +
+    runDir + '/40-synthesis/advisory-report.md' + ' + the editorial blocks of ' +
+    runDir + '/40-synthesis/report-data.yaml' + ' ' +
+    '(NEVER data.js). Judge semantic faithfulness (misleading-severity / material-' +
     'omission / invented-content). Emit a BOUNDED critique: at most 8 lines, each ' +
     '{kind: misleading-severity|material-omission|invented-content, section: <N>, fix: <one line>}. ' +
     'End your message with the literal "GATE: pass" or "GATE: fail".' +
@@ -1110,6 +1126,7 @@ for (let i = 0; i <= 2; i++) {
     'this semantic critique. CRITIQUE: ' + critique,
     { phase: 'synthesis-report', label: 'report-writer-attempt-' + (i + 1) });
   await pyStep('build-report', { phase: 'synthesis-build', label: 'build-report-attempt-' + (i + 1),
+    alwaysRun: true,
     outputs: runDir + '/40-synthesis/report-html/data.js' });
 }
 

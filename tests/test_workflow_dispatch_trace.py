@@ -57,8 +57,9 @@ CLI_LABELS = [
 # The composite dispatches, and the CLI dispatches that still carry the guard text.
 COMPOSITES = {"prepare-run", "tier-gate-10-trustworthiness", "tier-gate-20-scalability",
               "tier-gate-30-auditability", "post-tier4", "closeout"}
-GUARDED = {"author-threat-model-floor", "cluster-candidates", "apply-clusters",
-           "build-report-attempt-0", "audit-report-attempt-0"}
+# build-report and audit-report always run (#62): a guarded one is skipped once its
+# outputs exist, so the remediation rounds would re-read attempt 0's stale audit.
+GUARDED = {"author-threat-model-floor", "cluster-candidates", "apply-clusters"}
 
 
 def trace_raw(

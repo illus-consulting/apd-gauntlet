@@ -1112,6 +1112,31 @@ def _deduped_record_ids(run_dir: pathlib.Path, kind: str) -> set[str]:
     return ids
 
 
+def _inventory_boundary_ids(run_dir: pathlib.Path) -> set[str]:
+    """Return the ``boundary_id`` values in ``00-context/asset-inventory.yaml``.
+
+    A missing, unreadable or malformed inventory gives no ids instead of
+    raising; a finding that names a boundary is then reported as usual.
+    """
+    path = run_dir / "00-context" / "asset-inventory.yaml"
+    if not path.is_file():
+        return set()
+    try:
+        inv = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (yaml.YAMLError, OSError, UnicodeDecodeError):
+        return set()
+    if not isinstance(inv, dict):
+        return set()
+    boundaries = inv.get("trust_boundaries")
+    if not isinstance(boundaries, list):
+        return set()
+    return {
+        b["boundary_id"]
+        for b in boundaries
+        if isinstance(b, dict) and isinstance(b.get("boundary_id"), str)
+    }
+
+
 def run_cross_file_pass(
     run_dir: pathlib.Path, *, strict_excerpts: bool = False
 ) -> ValidationReport:
@@ -1177,6 +1202,7 @@ def run_cross_file_pass(
     # of the record's OWN kind (finding.schema.json: finding ids;
     # capability.schema.json: capability ids), so resolve against that kind's set.
     seen_files: set[pathlib.Path] = set()
+    boundary_ids = _inventory_boundary_ids(run_dir)
     for path, kind, record in _iter_records(run_dir):
         if "_parse_error" in record:
             continue
@@ -1188,6 +1214,18 @@ def run_cross_file_pass(
                 report.errors.append(
                     Violation(path, rid, f"evidence[{i}].artifact '{art}' not in intake brief")
                 )
+        if kind == "finding":
+            named = record.get("trust_boundaries")
+            for ref in named if isinstance(named, list) else []:
+                if ref not in boundary_ids:
+                    report.errors.append(
+                        Violation(
+                            path,
+                            rid,
+                            f"trust_boundaries '{ref}' not found in "
+                            "00-context/asset-inventory.yaml",
+                        )
+                    )
         own_kind_ids = finding_ids if kind == "finding" else capability_ids
         for ref in record.get("cross_references", []):
             if ref not in own_kind_ids:

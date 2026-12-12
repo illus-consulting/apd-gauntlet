@@ -122,7 +122,8 @@ LENSES = ["confidentiality", "integrity", "availability", "distributed", "resili
 # apd-threat-model-recon, apd-threat-model-author, apd-attack-path-analyzer and
 # apd-domain-auditor still hold Bash: Phase 10 removes it.
 EXPECTED_TOOLS: dict[str, frozenset[str]] = {
-    **{f"apd-{lens}": READ_GLOB_GREP_WRITE for lens in LENSES},
+    # The lenses add records to their own output files as they go, which needs Edit (#70).
+    **{f"apd-{lens}": READ_GLOB_GREP_WRITE | {"Edit"} for lens in LENSES},
     "apd-intake": READ_GLOB_GREP_WRITE,
     "apd-code-recon": READ_GLOB_GREP_WRITE | CODEBASE_MEMORY_TOOLS,
     "apd-threat-model-evaluator": READ_GLOB_GREP_WRITE,
