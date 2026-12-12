@@ -61,6 +61,20 @@ All notable changes to this project will be documented in this file. Format base
   `apd-orchestrator` agent and the report template were removed or reworded.
   (#79)
 
+### Fixed
+
+- **The documented launch works: the workflow accepts a run directory.** "Run the
+  apd-gauntlet workflow on runs/<id>/" passes the path as the workflow's `args`,
+  which the runner rejected as invalid JSON. Given a run directory, the runner now
+  runs the new read-only `apd-gauntlet show-run-config <run-dir> --json` to load
+  and validate that run's `.apd-run.yaml`, then works in that directory. The
+  folder name must be the run's `run_id`. The parsed `.apd-run.yaml`, as an
+  object or a JSON string, is still accepted. A path with characters other than
+  letters, digits, `.`, `_`, `-` and `/` is refused before anything is
+  dispatched. The docs and the workflow description state this, and now say
+  what keeps a run alive: the launching session must stay open (Claude Code
+  reports every launch as "Workflow launched in background"). (#67)
+
 ## v1.7.1 — 2026-10-17
 
 ### Added
