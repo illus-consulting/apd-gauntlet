@@ -43,8 +43,14 @@ auditability gaps against strong trustworthiness posture"), not the digits.
 ## Inputs
 
 - `40-synthesis/metrics.yaml` (the canonical report summary block — the authoritative counts)
-- `40-synthesis/attack-path.findings.yaml` (apath-* findings, when present)
 - `40-synthesis/deduped-findings.yaml`
+- `40-synthesis/attack-path.findings.yaml` (apath-* findings, when present)
+- `40-threat-model/threat-model.findings.yaml` (tmeval-* findings, when present)
+
+`metrics.yaml` counts all three finding files. The §4 Findings narrative and the
+headline ranking cover every one of them: a high-severity `tmeval-*` or `apath-*`
+finding left out is a material omission the auditor will flag.
+
 - `40-synthesis/nist-coverage.yaml`, `attack-exposure.yaml`,
   `apd-coverage-matrix.yaml`, and `cwe/owasp/d3fend-coverage.yaml` (the compact
   rollups — already aggregated, NOT raw specialist files)

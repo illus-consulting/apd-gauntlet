@@ -1711,6 +1711,13 @@ def _attack_path_context(
     }
 
 
+def _count_or_none(value: Any, *, minimum: int = 0) -> int | None:
+    """``value`` when it is a real integer >= ``minimum`` (not a bool), else None."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        return None
+    return value
+
+
 def attack_paths_data(artifacts: RunArtifacts) -> dict[str, Any] | None:
     """Return the data.attack_paths block, or None when v1.4 artifacts are absent."""
     if artifacts.attack_paths is None or artifacts.asset_graph is None:
@@ -1791,6 +1798,11 @@ def attack_paths_data(artifacts: RunArtifacts) -> dict[str, Any] | None:
 
     # Pull bottleneck_threshold from enumeration_parameters.
     enum_params = artifacts.attack_paths.get("enumeration_parameters") or {}
+    if not isinstance(enum_params, dict):
+        enum_params = {}
+    source_summary = artifacts.attack_paths.get("summary") or {}
+    if not isinstance(source_summary, dict):
+        source_summary = {}
     bottleneck_threshold: int | None = enum_params.get("bottleneck_threshold")
 
     # Compute max_edge_traversal_count: max number of paths that include any single edge.
@@ -1869,6 +1881,12 @@ def attack_paths_data(artifacts: RunArtifacts) -> dict[str, Any] | None:
                 len(overlays)
                 if artifacts.defense_graph is not None else 0
             ),
+            # Enumeration stops at max_paths_per_pair per (attacker, crown jewel)
+            # pair. When any pair hit the cap, every count above and the bottleneck
+            # ranking are lower bounds, and the report has to say so (#71).
+            "truncated_pairs": _count_or_none(source_summary.get("truncated_pairs")) or 0,
+            "max_paths_per_pair": _count_or_none(
+                enum_params.get("max_paths_per_pair"), minimum=1),
         },
         "asset_graph_summary": asset_graph_summary,
     }

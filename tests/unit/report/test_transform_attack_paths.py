@@ -519,3 +519,67 @@ def test_asset_graph_view_focused_subsets_to_path_edges():
 def test_asset_graph_view_focused_none_when_no_paths():
     from apd_gauntlet.report.transform import _asset_graph_view_focused
     assert _asset_graph_view_focused({"nodes": [], "edges": []}, []) is None
+
+
+def _artifacts(attack_paths, defense_graph=None):
+    from apd_gauntlet.report.loader import RunArtifacts
+    return RunArtifacts(
+        run_id="r", framework_version="1", domain_pack_name="p", domain_pack_version="1",
+        subject="s", date="2026-01-01",
+        asset_inventory={}, deduped_findings=[], deduped_capabilities=[],
+        contradictions=[], contradictions_notes=None,
+        severity_disagreements=[], severity_disagreements_notes=None,
+        nist_coverage={}, attack_exposure={}, apd_coverage_matrix={},
+        attack_paths=attack_paths,
+        asset_graph={"nodes": [], "edges": []},
+        defense_graph=defense_graph,
+        attack_path_findings=[], report_data=None,
+        metrics=EMPTY_METRICS,
+    )
+
+
+def test_summary_carries_truncation_from_attack_paths_yaml() -> None:
+    """Issue #71: counts over a truncated path set are lower bounds; the report needs
+    truncated_pairs and the cap to say so."""
+    data = attack_paths_data(_artifacts({
+        "paths": [],
+        "enumeration_parameters": {"max_hop": 6, "max_paths_per_pair": 25,
+                                   "bottleneck_threshold": 4},
+        "summary": {"pairs_enumerated": 4, "total_paths": 100, "truncated_pairs": 3,
+                    "bottleneck_edge_count": 0},
+    }))
+    assert data is not None
+    assert data["summary"]["truncated_pairs"] == 3
+    assert data["summary"]["max_paths_per_pair"] == 25
+
+
+def test_summary_truncation_defaults_when_the_source_omits_it() -> None:
+    data = attack_paths_data(_artifacts({"paths": []}))
+    assert data is not None
+    assert data["summary"]["truncated_pairs"] == 0
+    assert data["summary"]["max_paths_per_pair"] is None
+
+
+def test_summary_truncation_ignores_malformed_values() -> None:
+    for bad in ("3", -1, True, None, [2], 2.5):
+        data = attack_paths_data(_artifacts({
+            "paths": [], "enumeration_parameters": {"max_paths_per_pair": bad},
+            "summary": {"truncated_pairs": bad},
+        }))
+        assert data is not None
+        assert data["summary"]["truncated_pairs"] == 0, bad
+        assert data["summary"]["max_paths_per_pair"] is None, bad
+
+
+def test_unmapped_attack_techniques_reach_the_report_data() -> None:
+    """Issue #64: the overlay's unmapped techniques are carried into data.js."""
+    overlay = {
+        "edge_id": "e1", "paths_traversing": 2, "exposed_attack_techniques": ["T1565"],
+        "candidate_d3fend": [], "existing_capability_backing": [], "net_new_d3fend": [],
+        "unmapped_attack_techniques": [
+            {"technique": "T1565", "mapped_sub_techniques": ["T1565.001"]}],
+    }
+    data = attack_paths_data(_artifacts({"paths": []}, {"bottleneck_overlays": [overlay]}))
+    assert data is not None
+    assert data["bottleneck_overlays"][0]["unmapped_attack_techniques"] == [
+        {"technique": "T1565", "mapped_sub_techniques": ["T1565.001"]}]

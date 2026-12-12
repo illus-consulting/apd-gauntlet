@@ -40,9 +40,6 @@ _PKG_DATA = Path(__file__).resolve().parent.parent / "data"
 # The lens output directories (validate.CANONICAL_RECORD_DIRS without the two
 # tier-4 output dirs): their records are what apply-clusters dedups.
 _TIER_DIRS = ("10-trustworthiness", "20-scalability", "30-auditability")
-# Tier-4 finding ids (attack-path analyzer, threat-model evaluator). These
-# findings never pass through dedup; _load_deduped unions them in.
-_TIER4_PREFIXES = ("apath-", "tmeval-")
 
 # Import-cycle note: report.taxonomy imports only stdlib (no synthesis import),
 # and synthesis.rollup is never imported by report.*, so this synthesis->report
@@ -85,9 +82,23 @@ def _family_titles() -> dict[str, str]:
     return raw if isinstance(raw, dict) else {}
 
 
+# Every finding file the rollup counts into metrics.yaml, relative to the run folder.
+# The report writer must be told to read each one, or its narrative omits findings the
+# counts include (tests/test_report_writer_inputs.py ties its prompt to this table).
+# A new tier-4 finding source is added here: id prefix -> file.
+DEDUPED_FINDINGS = "40-synthesis/deduped-findings.yaml"
+TIER4_FINDING_SOURCES = {
+    "apath-": "40-synthesis/attack-path.findings.yaml",
+    "tmeval-": "40-threat-model/threat-model.findings.yaml",
+}
+# Tier-4 finding ids (attack-path analyzer, threat-model evaluator). These
+# findings never pass through dedup; _load_deduped unions them in.
+_TIER4_PREFIXES = tuple(TIER4_FINDING_SOURCES)
+
+
 def _load_deduped(run_dir: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     synth = run_dir / "40-synthesis"
-    fdoc = yaml.safe_load((synth / "deduped-findings.yaml").read_text(encoding="utf-8")) or {}
+    fdoc = yaml.safe_load((run_dir / DEDUPED_FINDINGS).read_text(encoding="utf-8")) or {}
     cdoc = yaml.safe_load((synth / "deduped-capabilities.yaml").read_text(encoding="utf-8")) or {}
     findings = [f for f in (fdoc.get("finding") or []) if isinstance(f, dict)]
     caps = [c for c in (cdoc.get("capability") or []) if isinstance(c, dict)]

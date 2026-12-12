@@ -64,6 +64,32 @@ def lookup_d3fend_counters(
     return sorted(hits, key=lambda h: h["d3fend_id"])
 
 
+def unmapped_attack_techniques(
+    attack_technique_ids: list[str],
+    candidates: list[dict[str, Any]],
+    d3fend: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Return the input techniques that no candidate counters, in input order.
+
+    The lookup stays exact: a parent technique never inherits the counters of its
+    sub-techniques (that would attribute a D3FEND technique to an ATT&CK technique
+    D3FEND does not map it to). The gap is recorded instead. Each entry names the
+    technique and, in ``mapped_sub_techniques``, its sub-techniques that D3FEND
+    DOES map (sorted; empty when D3FEND has nothing at any level), so the report
+    can say which sub-technique to cite to get candidate defenses.
+    """
+    covered = {t for c in candidates for t in c.get("counters", [])}
+    mapped = {t for e in d3fend.get("entries", []) for t in e.get("counters_attack", [])}
+    return [
+        {
+            "technique": tech,
+            "mapped_sub_techniques": sorted(t for t in mapped if t.startswith(tech + ".")),
+        }
+        for tech in attack_technique_ids
+        if tech not in covered
+    ]
+
+
 def build_overlays(
     *,
     paths: list[APath],
@@ -117,6 +143,7 @@ def build_overlays(
         if not attack_techs:
             continue
         candidate = lookup_d3fend_counters(attack_techs, d3fend_data)
+        unmapped = unmapped_attack_techniques(attack_techs, candidate, d3fend_data)
 
         existing_backing: list[dict[str, Any]] = []
         net_new: list[str] = []
@@ -137,6 +164,7 @@ def build_overlays(
             "candidate_d3fend": candidate,
             "existing_capability_backing": existing_backing,
             "net_new_d3fend": sorted(net_new),
+            "unmapped_attack_techniques": unmapped,
         })
 
     return overlays

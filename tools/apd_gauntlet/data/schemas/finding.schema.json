@@ -120,6 +120,12 @@
       "type": "array",
       "items": { "$ref": "_defs.schema.json#/$defs/apd_goal" }
     },
+    "trust_boundaries": {
+      "description": "Optional. boundary_id values from 00-context/asset-inventory.yaml naming the trust boundaries this finding sits on. Lets downstream tools place a finding on a boundary. Checked against the inventory in the cross-file pass.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^tb-[0-9a-f]{8}$" }
+    },
     "cross_references": {
       "type": "array",
       "items": { "type": "string", "pattern": "^(conf|intg|avail|dist|resil|ephem|auth|nonrep|immut|merged|tmeval|apath)-[0-9a-f]{8}$" }

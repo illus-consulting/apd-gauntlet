@@ -63,8 +63,9 @@ apd-gauntlet lint-agents                         # validate agent file frontmatt
 apd-gauntlet parse-threat-model <path>           # parse a SUPPLIED threat model file into a normalized YAML graph
 apd-gauntlet author-threat-model <run-dir>       # v1.7+: build the deterministic baseline threat-model skeleton
 apd-gauntlet analyze-attack-paths <run-dir>      # v1.4+: run the attack-path analyzer
-apd-gauntlet build-report <run-dir>              # (re)generate the HTML advisory report
+apd-gauntlet build-report <run-dir>              # (re)generate the HTML advisory report; also writes risk-intake.json (--no-risk-intake skips it)
 apd-gauntlet audit-report <run-dir>              # cross-check data.js vs YAMLs; enforces 8 completeness checks (structural + editorial)
+apd-gauntlet export-risk-intake <run-dir>        # write risk-intake.json for a risk-assessment tool (docs/risk-intake-export.md)
 apd-gauntlet refresh-mitre                       # refresh the cached MITRE ATT&CK crosswalk
 apd-gauntlet refresh-mitre-mobile                # additively merge the ATT&CK Mobile matrix into the bundled catalogs
 apd-gauntlet refresh-nist                        # refresh the bundled NIST 800-53r5 control catalog
@@ -474,7 +475,9 @@ completed steps from cache within a session. In a fresh session the runner calls
 `apd-gauntlet resume-plan` once and skips every agent step whose outputs are
 already present and valid, so a partially completed run picks up where it left
 off. A step whose outputs are missing, truncated or schema-invalid is not
-complete and runs again, and report-writer remediation passes always run. The
+complete and runs again, and report-writer remediation passes always run. So do
+`build-report` and `audit-report`: every remediation round, and every resumed run,
+rebuilds the HTML report and audits it again instead of reusing an earlier result. The
 runner stops before dispatching any other step when the run directory was created
 by another framework major (`resume-plan` exits 3: resume it with the matching
 engine) or when the installed engine is older than the plugin and has no

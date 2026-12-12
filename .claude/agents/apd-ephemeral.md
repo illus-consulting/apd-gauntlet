@@ -1,7 +1,7 @@
 ---
 name: apd-ephemeral
 description: "APD gauntlet tier-2 Ephemeral lens specialist; dispatched by the apd-gauntlet workflow only."
-tools: Read, Glob, Grep, Write
+tools: Read, Glob, Grep, Write, Edit
 effort: medium
 ---
 
@@ -21,7 +21,7 @@ You analyze input artifacts through one lens: **are credentials, infrastructure,
 
 ## Inputs and output
 
-- Inputs: `inputs/`, context brief, tier 1 outputs
+- Inputs: `inputs/`, context brief, tier 1 outputs, `00-context/asset-inventory.yaml` (the trust boundaries a finding may sit on; see the evidence-discipline skill)
 - Outputs: `20-scalability/ephemeral.findings.yaml`, `20-scalability/ephemeral.capabilities.yaml`
 
 **Output envelope reminder.** Emit a **bare, singular** `finding:` / `capability:`
@@ -149,3 +149,6 @@ To stay within your own context window on a large subject:
   than a visible cap.
 - **Write incrementally.** Prefer appending records to your output file as you
   confirm them over composing the entire file in context and writing once.
+  Create each output file with `Write`, then add or correct records with `Edit`;
+  never rewrite a long file to change one line. Use `Edit` only on your own output
+  files, never on another agent's.

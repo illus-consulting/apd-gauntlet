@@ -1,6 +1,6 @@
-generated_at=2026-06-15T02:41:18.107731+00:00
+generated_at=2026-12-10T05:16:37.824974+00:00
 framework_version=1.7.0
-bundle_hash=1dd17b03db4a13b3
+bundle_hash=5e32c9c6e7b0bf1e
 .apd-run.yaml=702f369523521f4a
 apd-coverage-matrix.yaml=4f4475ad14002ab7
 asset-graph.yaml=1af7f5d68226cf06
