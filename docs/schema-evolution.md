@@ -83,6 +83,7 @@ Non-breaking additive change.
 - **`risk-intake.json`** (`apd-gauntlet-risk-intake/1`) is a new derived export, not a run input. See [risk-intake-export.md](risk-intake-export.md).
 - **`cluster-candidates.yaml`** gains an optional top-level `trust_boundaries` list (`boundary_id`, `name`, crossed asset names) and an optional `trust_boundaries` on each member. **`cluster-decisions.yaml`** gains an optional `added_trust_boundaries` on a decision. Documents without them stay valid.
 - **`run_config` added** to `agent-receipt.schema.json`: an optional object (`engine_version`, `run_dir`, `config`) holding the `apd-gauntlet show-run-config --json` output. Only the worker that loads a run's configuration sets it, when the workflow is launched with a run directory (#67).
+- **`findings-index.yaml`** (`findings-index.schema.json`) is a new derived file that `rollup` writes to `40-synthesis/`: one short entry per finding the rollup counts (`id`, `severity`, `apd_goal`, `disposition`, `title`, a clipped `summary`), with the `file` and line range of the full record. The report writer reads it in place of the full finding files (#68). It is not a run input.
 
 Packs and consumers need no changes: existing findings stay valid without the field.
 

@@ -44,9 +44,30 @@ All notable changes to this project will be documented in this file. Format base
   the reason, and no intake is left in the run folder. `--no-risk-intake` skips
   it. With `--out` the intake is not written and `build-report` prints the
   `export-risk-intake` command instead. `export-risk-intake` is unchanged.
+- **`rollup` writes a findings index for the report writer.**
+  `40-synthesis/findings-index.yaml` holds one short entry per finding the rollup
+  counts, across the deduped, attack-path and threat-model findings: id,
+  severity, goal, disposition, title, a clipped summary, and the file and line
+  range of the full record. The report writer ranks and summarises from it and
+  opens a full record by its line range. It was told to read
+  `deduped-findings.yaml` whole, which the Read tool refuses once the file passes
+  256 KB (about 60 findings). An index of 150 findings is one read. (#68)
+- **`apd-gauntlet read-yaml <file> [--path a.b.0] [--keys]`** prints a YAML file,
+  or one value in it, as JSON. It is the supported way for an agent to read YAML
+  from a shell: `python3 -c "import yaml"` fails wherever the system Python has
+  no PyYAML, which is the case for a pipx install. The four agents that can run
+  Bash name it. (#69)
 
 ### Changed
 
+- **The report writer's definition names no bare file.** It referred to
+  "`validate.py`'s `_validate_report_data_cross_refs`", and the writer spent
+  turns looking for that file, which it could not run anyway. The definition now
+  says the workflow validates the output, and gives every file as a run-relative
+  path. (#68)
+- **CLI-step workers are told to run only their command.** Each `pyStep` prompt
+  now says to run no other command or script, and points at `read-yaml` for a
+  look inside a YAML file. (#69)
 - **New repository home.** The repository moved from the `illusconsulting`
   account to the `illus-consulting` organization. The plugin manifests, the
   `pyproject.toml` project URLs and the docs now point at
