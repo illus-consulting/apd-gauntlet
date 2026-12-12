@@ -224,3 +224,60 @@ def test_written_file_has_the_permissions_an_ordinary_new_file_gets(tmp_path):
     assert result.exit_code == 0, result.output
     written = os.stat(run / "risk-intake.json").st_mode & 0o777
     assert written == os.stat(plain).st_mode & 0o777
+
+
+# --- replacing an existing intake keeps how restricted it was ---
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "umask"), reason="no umask")
+@pytest.mark.parametrize("mode", [0o600, 0o640, 0o644])
+def test_replacing_a_regular_file_keeps_its_permissions(tmp_path, mode):
+    """An intake holds security findings. One a person restricted to themselves must
+    not become readable by others because it was exported again."""
+    import os
+
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    target = run / "risk-intake.json"
+    target.write_text("old", encoding="utf-8")
+    os.chmod(target, mode)
+    old_umask = os.umask(0o022)
+    try:
+        result = CliRunner().invoke(main, ["export-risk-intake", str(run)])
+    finally:
+        os.umask(old_umask)
+    assert result.exit_code == 0, result.output
+    assert json.loads(target.read_text(encoding="utf-8"))["schema"] == INTAKE_SCHEMA
+    assert os.stat(target).st_mode & 0o777 == mode
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "umask"), reason="no umask")
+def test_build_report_also_keeps_a_restricted_intake_restricted(tmp_path):
+    import os
+
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    target = run / "risk-intake.json"
+    target.write_text("old", encoding="utf-8")
+    os.chmod(target, 0o600)
+    result = CliRunner().invoke(main, ["build-report", str(run), "--quiet"])
+    assert result.exit_code == 0, result.output
+    assert os.stat(target).st_mode & 0o777 == 0o600
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "umask"), reason="no umask")
+def test_a_link_at_the_target_does_not_lend_its_permissions(tmp_path):
+    """Only a regular file's own restrictions are kept: what a link points at says
+    nothing about how the run's intake should be protected."""
+    import os
+
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("keep me", encoding="utf-8")
+    os.chmod(outside, 0o777)
+    plain = tmp_path / "plain.txt"
+    plain.write_text("x", encoding="utf-8")
+    (run / "risk-intake.json").symlink_to(outside)
+    result = CliRunner().invoke(main, ["export-risk-intake", str(run)])
+    assert result.exit_code == 0, result.output
+    assert os.stat(run / "risk-intake.json").st_mode & 0o777 == os.stat(plain).st_mode & 0o777
