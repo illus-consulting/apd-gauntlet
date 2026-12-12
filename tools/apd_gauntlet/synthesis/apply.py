@@ -514,6 +514,17 @@ def _repr_signature_check(records: list[dict[str, Any]], fields: tuple[str, ...]
                 )
 
 
+class _NoAliasDumper(yaml.SafeDumper):
+    """Writes a value two records share in full in each, never as an anchor and alias.
+
+    Each record of the deduped files must be readable alone: findings-index.yaml
+    points the report writer at one record's lines.
+    """
+
+    def ignore_aliases(self, data: Any) -> bool:
+        return True
+
+
 def _write_outputs(run_dir: Path, result: ApplyResult) -> None:
     synth = run_dir / "40-synthesis"
     synth.mkdir(parents=True, exist_ok=True)
@@ -531,10 +542,11 @@ def _write_outputs(run_dir: Path, result: ApplyResult) -> None:
         ),
     )
     (synth / "deduped-findings.yaml").write_text(
-        yaml.safe_dump({"finding": findings_sorted}, sort_keys=False), encoding="utf-8")
+        yaml.dump({"finding": findings_sorted}, Dumper=_NoAliasDumper, sort_keys=False),
+        encoding="utf-8")
     (synth / "deduped-capabilities.yaml").write_text(
-        yaml.safe_dump({"capability": sorted(result.capabilities, key=lambda c: c.get("id", ""))},
-                       sort_keys=False), encoding="utf-8")
+        yaml.dump({"capability": sorted(result.capabilities, key=lambda c: c.get("id", ""))},
+                  Dumper=_NoAliasDumper, sort_keys=False), encoding="utf-8")
     (synth / "severity-disagreements.yaml").write_text(
         yaml.safe_dump({"severity_disagreements": sorted(
             result.severity_disagreements, key=lambda r: r["finding_id"])}, sort_keys=False),

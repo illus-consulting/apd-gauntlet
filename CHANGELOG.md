@@ -149,6 +149,19 @@ All notable changes to this project will be documented in this file. Format base
   cite.** The parity check compared only the unmapped technique ids, so a report
   that lost `mapped_sub_techniques` passed while showing "no mapping at any
   level".
+- **`export-risk-intake` and `build-report` keep a restricted intake restricted.**
+  Replacing an existing `risk-intake.json` gave the new file the default
+  permissions, so one set to owner-only became readable by others. A regular file
+  being replaced now keeps its permission bits.
+- **`read-yaml` handles mapping keys that are not strings.** A date, number or
+  boolean key is printed as its JSON key and can be used in `--path`. A date key
+  used to end the command with a `TypeError`. Two keys of one mapping with the
+  same JSON form are refused with a message.
+- **Findings-index line ranges are whole and stand alone.** The last record of a
+  file with no final newline, and a flow mapping over several lines, lost their
+  last line. A record that uses a YAML anchor defined outside itself gets no line
+  range, since its lines alone cannot be parsed; `apply-clusters` now writes the
+  deduped files without anchors, so its records always stand alone.
 
 ## v1.7.1 — 2026-10-17
 
