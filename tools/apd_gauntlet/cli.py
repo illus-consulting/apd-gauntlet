@@ -452,6 +452,42 @@ def resume_plan_cmd(run_dir: pathlib.Path, as_json: bool) -> None:
         click.echo(f"{state}  {step['label']}  {step['reason']}")
 
 
+@main.command("show-run-config")
+@click.argument("run_dir", type=click.Path(exists=True, file_okay=False, path_type=pathlib.Path))
+@click.option("--json", "as_json", is_flag=True, help="Emit the config as one line of JSON.")
+def show_run_config_cmd(run_dir: pathlib.Path, as_json: bool) -> None:
+    """Print a run's validated configuration (read-only).
+
+    Reads RUN_DIR/.apd-run.yaml and validates it against run-config.schema.json. The
+    workflow runner has no filesystem: launched with a run directory, it dispatches this
+    command to load the run's configuration. Writes nothing. Exits 2 when
+    RUN_DIR/.apd-run.yaml is missing, unparseable or invalid, and 3 when the run was
+    created by a different framework major than this engine.
+    """
+    from . import __version__
+    from .resume_plan import EngineMismatch, RunConfigError, check_engine_compat
+
+    try:
+        config = check_engine_compat(run_dir, command="show-run-config")
+    except RunConfigError as e:
+        click.echo(str(e), err=True)
+        raise SystemExit(2) from e
+    except EngineMismatch as e:
+        click.echo(str(e), err=True)
+        raise SystemExit(3) from e
+
+    if as_json:
+        # default=str: YAML reads an unquoted date as a date, which JSON cannot carry.
+        click.echo(_stdjson.dumps(
+            {"engine_version": __version__, "run_dir": str(run_dir), "config": config},
+            default=str,
+        ))
+        return
+    click.echo(f"engine {__version__}")
+    click.echo(f"run_dir: {run_dir}")
+    click.echo(yaml.safe_dump(config, sort_keys=False, allow_unicode=True).rstrip("\n"))
+
+
 def _yaml_kind(value: object) -> str:
     if isinstance(value, dict):
         return "a mapping"

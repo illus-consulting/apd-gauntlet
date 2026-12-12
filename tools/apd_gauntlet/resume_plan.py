@@ -93,26 +93,30 @@ class EngineMismatch(Exception):
     """The run was created by a different framework major than this engine."""
 
 
-def _read_run_config(config_path: Path) -> Any:
+def _read_run_config(config_path: Path, command: str) -> Any:
     """Parse ``.apd-run.yaml``; raise ``RunConfigError`` when it is missing or unparseable."""
     if not config_path.is_file():
-        raise RunConfigError(f"resume-plan: No .apd-run.yaml under {config_path.parent}")
+        raise RunConfigError(f"{command}: No .apd-run.yaml under {config_path.parent}")
     try:
         return yaml.safe_load(config_path.read_text(encoding="utf-8"))
     except (yaml.YAMLError, UnicodeDecodeError) as e:
-        raise RunConfigError(f"resume-plan: cannot parse {config_path}: {e}") from e
+        raise RunConfigError(f"{command}: cannot parse {config_path}: {e}") from e
 
 
-def _check_run_config_schema(config_path: Path, cfg: Any, schema: dict[str, Any]) -> None:
+def _check_run_config_schema(
+    config_path: Path, cfg: Any, schema: dict[str, Any], command: str
+) -> None:
     problems = [err.message for err in Draft202012Validator(schema).iter_errors(cfg)]
     if problems:
         raise RunConfigError(
-            f"resume-plan: {config_path} fails run-config validation: {'; '.join(problems)}"
+            f"{command}: {config_path} fails run-config validation: {'; '.join(problems)}"
         )
 
 
-def check_engine_compat(run_dir: Path) -> None:
+def check_engine_compat(run_dir: Path, *, command: str = "resume-plan") -> dict[str, Any]:
     """Refuse a run from another framework major; otherwise require a valid run config.
+
+    Returns the validated config. ``command`` is the CLI command the messages name.
 
     Raises ``RunConfigError`` when ``.apd-run.yaml`` is missing or unparseable, or when it
     fails this engine's run-config schema, and ``EngineMismatch`` when the run's framework
@@ -122,7 +126,7 @@ def check_engine_compat(run_dir: Path) -> None:
     older release on the same major are accepted.
     """
     config_path = run_dir / ".apd-run.yaml"
-    cfg = _read_run_config(config_path)
+    cfg = _read_run_config(config_path, command)
     schema = _resources.read_schema("run-config.schema.json")
     # The gate uses the schema's own framework_version pattern, with the same re.search
     # semantics jsonschema applies, so it accepts exactly what the schema accepts. (A
@@ -135,12 +139,14 @@ def check_engine_compat(run_dir: Path) -> None:
         run_major = int(framework_version.split(".")[0])
         if run_major != int(FRAMEWORK_VERSION.split(".")[0]):
             raise EngineMismatch(
-                f"resume-plan: refusing to resume {run_dir}: it was created by framework "
+                f"{command}: refusing to resume {run_dir}: it was created by framework "
                 f"{framework_version} and this engine is {__version__} "
                 f"(framework {FRAMEWORK_VERSION}). Resume it with an apd-gauntlet "
                 f"{run_major}.x engine."
             )
-    _check_run_config_schema(config_path, cfg, schema)
+    _check_run_config_schema(config_path, cfg, schema, command)
+    validated: dict[str, Any] = cfg  # the schema requires a mapping
+    return validated
 
 
 def _one_line(text: str) -> str:

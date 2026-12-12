@@ -7,11 +7,12 @@
 // `apd-gauntlet <cmd> <runDir>`; llmStep() dispatches a repo agent resolved from
 // .claude/agents/. The script branches only on the values those agents return.
 //
-// INTERACTIVE / FOREGROUND. The dispatched specialist agents run as Claude Code
+// INTERACTIVE / IN-SESSION. The dispatched specialist agents run as Claude Code
 // subagents of the session that launches the run, so the gauntlet is meant to be
-// run from a live session — an operator prompts Claude to run it (see
-// docs/running-the-gauntlet.md). Driving it headlessly via the background
-// Workflow tool can interrupt the specialist dispatches; run it in-session.
+// run from a live session that stays open until the run ends — an operator
+// prompts Claude to run it (see docs/running-the-gauntlet.md). The Workflow tool
+// reports every launch as "launched in background"; what interrupts the
+// specialist dispatches is the launching session ending, or a headless launch.
 //
 // AWAIT EVERY DISPATCH. agent(prompt, opts) returns a Promise of the agent's
 // result, and parallel(thunks) returns a Promise of the results array (a barrier
@@ -53,7 +54,7 @@
 
 export const meta = {
   name: 'apd-gauntlet',
-  description: 'Deterministic APD gauntlet runner (replaces apd-orchestrator); receipt-only dispatch + decomposed synthesis + gated report audit + synthesizer fallback. Runs INTERACTIVE/FOREGROUND — specialists are subagents of the launching session; do not drive it in the background or headlessly (a background launch can interrupt dispatches). See docs/running-the-gauntlet.md.',
+  description: 'Deterministic APD gauntlet runner (replaces apd-orchestrator); receipt-only dispatch + decomposed synthesis + gated report audit + synthesizer fallback. args: the run directory as a string (for example "runs/<id>"), or the parsed .apd-run.yaml as an object (or its JSON string). The specialists are subagents of the launching session: keep that session open until the run ends, and do not launch it headlessly (a session that ends interrupts the dispatches). See docs/running-the-gauntlet.md.',
   phases: [
     'setup', 'intake', 'code-recon', 'threat-model-author', 'tm-recon',
     'canonicalize',
@@ -121,6 +122,19 @@ const RECEIPT = {
         editorial_failed: { type: 'integer', minimum: 0 },
       },
     },
+    // The `apd-gauntlet show-run-config --json` output, copied verbatim by the
+    // load-run-config worker (pyStep opts.runConfig) when the workflow is launched
+    // with a run directory. Optional — only that one receipt carries it.
+    run_config: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['engine_version', 'run_dir', 'config'],
+      properties: {
+        engine_version: { type: 'string' },
+        run_dir: { type: 'string', minLength: 1 },
+        config: { type: 'object' },
+      },
+    },
     // The `apd-gauntlet resume-plan --json` output, copied verbatim by the
     // resume-plan worker (pyStep opts.resumePlan) so setup can read which agent
     // steps are already complete. Optional — only that one receipt carries it.
@@ -148,16 +162,61 @@ const RECEIPT = {
   },
 };
 
-// args IS the run's .apd-run.yaml (run-config.schema.json). Normalize + validate
-// up front so a mis-marshalled invocation (e.g. the named-workflow path delivering
-// args as a JSON STRING) fails with an ACTIONABLE error instead of a cryptic
-// `.join of undefined` mid-dispatch. `args` is a reassignable binding.
+// args is the run directory (a string such as "runs/<id>/"), or the run's
+// .apd-run.yaml (run-config.schema.json) as an object or as its JSON string.
+// Normalize + validate up front so a mis-marshalled invocation fails with an
+// ACTIONABLE error instead of a cryptic `.join of undefined` mid-dispatch. `args`
+// is a reassignable binding.
+//
+// RUN DIRECTORY (#67). The documented launch, "Run the apd-gauntlet workflow on
+// runs/<id>/", arrives as args: "runs/<id>/". This script has no filesystem, so one
+// worker runs `apd-gauntlet show-run-config <dir> --json` and copies the validated
+// config into its receipt. The path goes into a shell command, so only letters,
+// digits, '.', '_', '-' and '/' are accepted, and it may not start with '-'.
+const ARGS_HELP = 'Pass the run directory (for example "runs/<id>"), or the parsed ' +
+  '.apd-run.yaml as an object.';
+let runDirGiven = null;
 if (typeof args === 'string') {
-  try { args = JSON.parse(args); }
-  catch (e) {
-    throw new Error('apd-gauntlet: args arrived as a string that is not valid JSON (' +
-      e.message + '). Pass the run-config as an object, or a JSON string of ' +
-      'run-config.schema.json.');
+  let parsed;
+  try { parsed = JSON.parse(args); } catch (e) { parsed = undefined; }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    args = parsed;
+  } else {
+    if (parsed !== undefined && typeof parsed !== 'string') {
+      throw new Error('apd-gauntlet: args is JSON, but not an object (got ' +
+        (parsed === null ? 'null' : Array.isArray(parsed) ? 'array' : typeof parsed) +
+        '), so it is neither a run directory nor a .apd-run.yaml. ' + ARGS_HELP);
+    }
+    const given = (typeof parsed === 'string' ? parsed : args).trim().replace(/\/+$/, '');
+    if (!/^[A-Za-z0-9._\/-]+$/.test(given) || given.charAt(0) === '-') {
+      throw new Error('apd-gauntlet: args ' + JSON.stringify(args) + ' is not a run directory ' +
+        'this runner accepts (letters, digits, ".", "_", "-" and "/" only) and is not a ' +
+        '.apd-run.yaml as JSON. ' + ARGS_HELP);
+    }
+    // pyStep never reads runDir here (noRunDir, alwaysRun, outputs and validateScope
+    // are all set), which matters because runDir is declared below.
+    const rc = await pyStep('show-run-config', {
+      phase: 'setup', label: 'load-run-config', cliArgs: '--json',
+      noRunDir: true, positional: given, validateScope: given,
+      alwaysRun: true, runConfig: true,
+      outputs: 'none (read-only: the run configuration)',
+    });
+    const rcErr = rc && rc.status === 'error' && rc.errors && rc.errors[0] ? rc.errors[0].message : '';
+    if (/No such command/.test(rcErr)) {
+      throw new Error('apd-gauntlet: the installed apd-gauntlet engine is older than this plugin — ' +
+        'it has no show-run-config command (' + rcErr + '). Upgrade it ' +
+        '(`pip install --upgrade "apd-gauntlet<2"`), or pass the parsed ' + given +
+        '/.apd-run.yaml as an object; no agent step was dispatched.');
+    }
+    const cfg = rc && rc.status === 'ok' && rc.run_config ? rc.run_config.config : null;
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
+      throw new Error('apd-gauntlet: cannot load the run config from ' + given + ' (' +
+        (rcErr || (rc ? 'the loading step returned no config' : 'the loading step was interrupted')) +
+        '). Check that ' + given + '/.apd-run.yaml exists and is valid: `apd-gauntlet init-run` ' +
+        'creates it. Nothing else was dispatched.');
+    }
+    args = cfg;
+    runDirGiven = given;
   }
 }
 if (!args || typeof args !== 'object' || Array.isArray(args)) {
@@ -173,8 +232,17 @@ if (!Array.isArray(args.domains) || args.domains.length === 0) {
     'names (e.g. ["pbm"]). Got: ' + JSON.stringify(args.domains) + '.');
 }
 
-// String concat only — no FS.
-const runDir = 'runs/' + args.run_id;
+// Launched with a run directory, the run id must be that folder's name: the object
+// form works in runs/<run_id>, and the two forms must never mean different folders
+// (a copied run folder keeps the old run_id).
+if (runDirGiven !== null && runDirGiven.split('/').pop() !== args.run_id) {
+  throw new Error('apd-gauntlet: ' + runDirGiven + '/.apd-run.yaml has run_id ' +
+    JSON.stringify(args.run_id) + ', which is not the folder name. The run id and the ' +
+    'folder name must match: rename the folder or correct run_id, then launch again.');
+}
+
+// String concat only — no FS. A given run directory is used as given.
+const runDir = runDirGiven !== null ? runDirGiven : 'runs/' + args.run_id;
 
 // Agent steps `apd-gauntlet resume-plan` reported complete: label -> reason.
 // Filled once in setup, read by llmStep(). It stays empty when resume-plan is
@@ -232,6 +300,9 @@ function guard(outputsList, validateScope, validateFlags) {
 // opts.resumePlan: the command prints one line of JSON on stdout; the worker
 //   copies that object into the receipt as resume_plan, VERBATIM (setup reads it
 //   to fill RESUME_DONE). Only the resume-plan step sets it.
+// opts.runConfig: the command is `show-run-config --json`. The worker copies the
+//   one line of JSON it prints into the receipt as run_config, VERBATIM. Only the
+//   load-run-config step sets it (a launch with a run directory, #67).
 // opts.errorsFromJson: the command is `validate ... --json`. On a nonzero exit its
 //   stdout is JSON ({"errors": [{"file", "id", "message", "path"}, ...], ...}); the
 //   worker maps each entry to a receipt error {path: <file>, message: "<id> <path>:
@@ -297,6 +368,12 @@ function pyStep(cmd, opts) {
         '({"engine_version": ..., "steps": [{"label", "complete", "reason"}, ...]}); ' +
         'copy that JSON object into the receipt as resume_plan VERBATIM — do not edit, ' +
         'reorder, drop or add any key or step'
+      : null,
+    opts.runConfig
+      ? '  run_config: the command printed ONE line of JSON on stdout ' +
+        '({"engine_version": ..., "run_dir": ..., "config": {...}}); copy that JSON ' +
+        'object into the receipt as run_config VERBATIM — do not edit, reorder, drop ' +
+        'or add any key or value'
       : null,
     'NEVER summarize the file contents in prose — return the receipt only.',
   ].filter(Boolean).join('\n');
