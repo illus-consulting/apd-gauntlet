@@ -18,6 +18,8 @@ byte-for-byte reproducible for a given run.
 from __future__ import annotations
 
 import json
+import os
+import secrets
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -267,7 +269,24 @@ def build_risk_intake(run_dir: Path) -> dict[str, Any]:
 
 
 def write_risk_intake(run_dir: Path, out: Path) -> dict[str, Any]:
-    """Build the intake document and write it to ``out`` as UTF-8 JSON."""
+    """Build the intake document and write it to ``out`` as UTF-8 JSON.
+
+    The text goes to a new file beside ``out`` and is then renamed over it, so
+    nothing already at ``out`` is written through: a run folder received from
+    someone else may hold ``risk-intake.json`` as a link to a file elsewhere. A
+    failure leaves ``out`` as it was and removes the new file.
+    """
     doc = build_risk_intake(run_dir)
-    out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    # O_EXCL refuses a name that exists, link or not, and the name cannot be guessed.
+    # Mode 0o666 is cut down by the umask, like any newly created file.
+    partial = out.with_name(f".{out.name}.{secrets.token_hex(8)}.partial")
+    fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(partial, out)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
     return doc

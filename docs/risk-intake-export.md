@@ -22,6 +22,9 @@ behavior existed, or to write the file somewhere else.
 
 - Rebuilding the report replaces `risk-intake.json`, including a copy edited by
   hand.
+- Both commands write the intake to a new file and rename it over the target.
+  Whatever is at the target, including a link to a file elsewhere, is replaced
+  and never written through.
 - If the export fails, the report still succeeds and `build-report` prints
   `warning: risk-intake.json not written: <reason>`. It leaves no intake in the
   run folder, so a risk tool cannot pick up one from an earlier build.
