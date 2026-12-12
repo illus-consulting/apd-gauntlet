@@ -219,6 +219,7 @@ The validator uses the following JSON Schema files (`schemas/*.schema.json`). Th
 - `schemas/attack-exposure.schema.json` — Synthesizer ATT&CK rollup.
 - `schemas/d3fend-coverage.schema.json` — Synthesizer D3FEND rollup (v1.2+).
 - `schemas/cwe-coverage.schema.json` — Synthesizer CWE rollup (v1.2+).
+- `schemas/findings-index.schema.json` — `rollup`'s compact index of every counted finding, read by the report writer.
 - `schemas/atlas-coverage.schema.json` — Synthesizer MITRE ATLAS adversarial-ML technique rollup (v1.6+).
 - `schemas/threat-model-normalized.schema.json` — Author output, the canonical baseline `threat-model-normalized.yaml` (v1.3+; authored by `apd-threat-model-author` since v1.6); also validates recon's supplied sibling `threat-model-supplied-normalized.yaml`.
 - `schemas/threat-model-coverage.schema.json` — Evaluator output (v1.3+).

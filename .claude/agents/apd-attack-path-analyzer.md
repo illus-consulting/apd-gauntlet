@@ -135,6 +135,14 @@ capabilities. Activation-gated:
   `apd-threat-model-recon` (tier-0) and `apd-threat-model-evaluator`
   (tier-4); their outputs are INPUTS to this agent.
 
+## Reading YAML from Bash
+
+To read a YAML file from a shell, run `apd-gauntlet read-yaml <file>`. It prints
+JSON. Add `--path finding.0.id` for one value, or `--keys` to list a mapping's
+keys or a list's length. Do not use `python3 -c "import yaml ..."`: the system
+Python usually has no PyYAML, because a pipx install keeps it in the tool's own
+environment. The `Read` tool also works for a file small enough to read whole.
+
 ## Final message (receipt only)
 
 Your final message back to the run driver is a **receipt, not prose**. Do NOT

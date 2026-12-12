@@ -260,6 +260,13 @@ function pyStep(cmd, opts) {
       : 'WORK COMMAND (distinct from the GUARD CHECK above — run this ONLY if the guard determined NOT-DONE) — via Bash, run:',
     '  ' + invocation,
     'Capture the exit code and the last lines of stderr.',
+    // #69: workers added verification scripts of their own, and those fail wherever
+    // the system Python has no PyYAML (a pipx install keeps it in the tool's venv).
+    (opts.alwaysRun
+      ? 'Run no other command or script: the work command is the only one.'
+      : 'Run no other command or script: the guard check above and the work command are the only ones.') +
+      ' If you must look inside a YAML file, use `apd-gauntlet read-yaml <file> [--path a.b.0]`,' +
+      ' never `python3 -c "import yaml"`.',
     'Return ONLY a receipt conforming to schemas/agent-receipt.schema.json with:',
     '  agent: "pystep:' + cmd + '"',
     '  status: "ok" if exit==0, else "error"',
@@ -951,7 +958,7 @@ await pyStep('canonicalize', {
 // the tier-4 findings. After this, the FULL validate covers nist/attack/matrix.
 phase('synthesis-rollup');
 let rl = await pyStep('rollup', { phase: 'synthesis-rollup', label: 'rollup',
-  outputs: runDir + '/40-synthesis/nist-coverage.yaml, attack-exposure.yaml, apd-coverage-matrix.yaml, metrics.yaml (+ declared-taxonomy coverage files)' });
+  outputs: runDir + '/40-synthesis/nist-coverage.yaml, attack-exposure.yaml, apd-coverage-matrix.yaml, metrics.yaml, findings-index.yaml (+ declared-taxonomy coverage files)' });
 if (isErr(rl)) {
   rl = await pyStep('rollup', { phase: 'synthesis-rollup', label: 'rollup-retry-1',
     outputs: runDir + '/40-synthesis/nist-coverage.yaml' });
@@ -977,10 +984,12 @@ if (isErr(rl)) {
 // ===========================================================================
 phase('synthesis-report');
 await llmStep('apd-report-writer',
-  'Read 40-synthesis/metrics.yaml + 40-synthesis/deduped-findings.yaml + ' +
-  '40-synthesis/attack-path.findings.yaml (apath-*, when present) + ' +
-  '40-threat-model/threat-model.findings.yaml (tmeval-*, when present) + ' +
-  'the COMPACT rollups + contradictions/severity-disagreements; metrics.yaml counts ALL THREE finding ' +
+  'Read 40-synthesis/metrics.yaml + 40-synthesis/findings-index.yaml (one short entry per finding, ' +
+  'with the file and line range of its full record) + the COMPACT rollups + ' +
+  'contradictions/severity-disagreements. The index covers 40-synthesis/deduped-findings.yaml, ' +
+  '40-synthesis/attack-path.findings.yaml (apath-*, when present) and ' +
+  '40-threat-model/threat-model.findings.yaml (tmeval-*, when present): never read one of those ' +
+  'whole, open a record by its line range. metrics.yaml counts ALL THREE finding ' +
   'sets, so cover and rank the headline findings across the deduped, apath-* and tmeval-* sets; ' +
   'emit 40-synthesis/advisory-report.md + 40-synthesis/report-data.yaml.',
   { phase: 'synthesis-report', label: 'report-writer-attempt-0' });

@@ -478,6 +478,8 @@ CONTEXT_DERIVED_STEMS: tuple[str, ...] = (
 # Note: attack-path.findings.yaml is NOT listed here — post-C-20 it matches the
 # ``*.findings.yaml`` glob in RECORD_KINDS and is validated per-record.
 SYNTHESIS_ROLLUPS: dict[str, str] = {
+    # The compact index `rollup` writes for the report writer (#68).
+    "findings-index.yaml":         "findings-index.schema.json",
     "cwe-coverage.yaml":           "cwe-coverage.schema.json",
     "owasp-coverage.yaml":         "owasp-coverage.schema.json",
     "d3fend-coverage.yaml":        "d3fend-coverage.schema.json",
