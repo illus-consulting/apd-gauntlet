@@ -69,7 +69,7 @@ def unmapped_attack_techniques(
     candidates: list[dict[str, Any]],
     d3fend: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Return the input techniques that no candidate counters, in input order.
+    """Return the input techniques that are left without a counter, in input order.
 
     The lookup stays exact: a parent technique never inherits the counters of its
     sub-techniques (that would attribute a D3FEND technique to an ATT&CK technique
@@ -77,16 +77,28 @@ def unmapped_attack_techniques(
     technique and, in ``mapped_sub_techniques``, its sub-techniques that D3FEND
     DOES map (sorted; empty when D3FEND has nothing at any level), so the report
     can say which sub-technique to cite to get candidate defenses.
+
+    A technique is not a gap when the input also holds the other half of the same
+    mapping and that half has a counter: a parent whose cited sub-technique is
+    countered (the finding already cites what the report would ask for), and a
+    sub-technique whose parent is countered (those candidates are shown).
     """
     covered = {t for c in candidates for t in c.get("counters", [])}
     mapped = {t for e in d3fend.get("entries", []) for t in e.get("counters_attack", [])}
+
+    def is_gap(tech: str) -> bool:
+        if tech in covered or any(c.startswith(tech + ".") for c in covered):
+            return False
+        parent = tech.split(".")[0]
+        return parent == tech or parent not in covered
+
     return [
         {
             "technique": tech,
             "mapped_sub_techniques": sorted(t for t in mapped if t.startswith(tech + ".")),
         }
         for tech in attack_technique_ids
-        if tech not in covered
+        if is_gap(tech)
     ]
 
 
@@ -136,9 +148,13 @@ def build_overlays(
         finding = findings_by_id.get(finding_id)
         if not finding:
             continue
+        # A mapping carries the parent in `technique` and, when the finding is more
+        # specific, the id D3FEND is keyed on in `sub_technique`. Both are exposed.
         attack_techs = sorted({
-            e["technique"]
+            tech
             for e in ((finding.get("control_mappings") or {}).get("mitre_attack") or [])
+            for tech in (e["technique"], e.get("sub_technique"))
+            if tech
         })
         if not attack_techs:
             continue

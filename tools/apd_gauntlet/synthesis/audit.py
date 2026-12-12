@@ -95,17 +95,27 @@ def _overlay_candidates(overlays: list[dict[str, Any]]) -> dict[str, list[tuple[
     return out
 
 
-def _overlay_unmapped(overlays: list[dict[str, Any]]) -> dict[str, list[tuple[str, ...]]]:
-    """Map each overlay's ``edge_id`` to the sorted unmapped ATT&CK technique ids it
-    records (``unmapped_attack_techniques[].technique``). Same tolerance and
-    multiset handling as :func:`_overlay_candidates`."""
-    out: dict[str, list[tuple[str, ...]]] = {}
+def _unmapped_entry(u: Any) -> tuple[str, tuple[str, ...]]:
+    """One ``unmapped_attack_techniques`` entry as (technique, sorted sub-techniques)."""
+    if not isinstance(u, dict):
+        return (str(u), ())
+    subs = u.get("mapped_sub_techniques")
+    return (str(u.get("technique")), tuple(sorted(str(s) for s in subs))
+            if isinstance(subs, list) else ())
+
+
+def _overlay_unmapped(
+    overlays: list[dict[str, Any]],
+) -> dict[str, list[tuple[tuple[str, tuple[str, ...]], ...]]]:
+    """Map each overlay's ``edge_id`` to the unmapped ATT&CK techniques it records:
+    each technique id with the sub-techniques D3FEND does map
+    (``mapped_sub_techniques``, order ignored), which is what the report tells the
+    reader to cite. Same tolerance and multiset handling as
+    :func:`_overlay_candidates`."""
+    out: dict[str, list[tuple[tuple[str, tuple[str, ...]], ...]]] = {}
     for o in overlays:
         raw = o.get("unmapped_attack_techniques")
-        ids = sorted(
-            str(u.get("technique")) if isinstance(u, dict) else str(u)
-            for u in (raw if isinstance(raw, list) else [])
-        )
+        ids = sorted(_unmapped_entry(u) for u in (raw if isinstance(raw, list) else []))
         out.setdefault(str(o.get("edge_id")), []).append(tuple(ids))
     for groups in out.values():
         groups.sort()
