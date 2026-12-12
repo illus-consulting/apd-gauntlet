@@ -46,6 +46,7 @@ apd-gauntlet validate-domain <pack...>           # validate one or more domain p
 apd-gauntlet validate-run-config <config>        # validate a .apd-run.yaml against the schema
 apd-gauntlet plan-run <run-dir>                  # emit the ordered foreground-drive checklist (CLI/AGENT steps) for a run
 apd-gauntlet resume-plan <run-dir> [--json]      # which agent steps are already complete (read-only; the runner resumes from it)
+apd-gauntlet show-run-config <run-dir> [--json]  # the run's validated .apd-run.yaml (read-only; the runner loads it when launched with a run directory)
 apd-gauntlet canonicalize <run-dir>              # idempotent structural canonicalizer (envelope + deterministic IDs + cross-refs)
 apd-gauntlet assemble-inventory <run-dir>        # mint asset-/idn-/tb- inventory ids + wire trust-boundary crosses (by name)
 apd-gauntlet assemble-c4 <run-dir>               # mint the grounded C4 architecture model (c4-/c4e- ids; ADR-0021)
@@ -379,21 +380,30 @@ repo root, run the `apd-gauntlet` workflow runner against the run directory:
 > Run the apd-gauntlet workflow on runs/apd-20260601-claim-event-bus/
 ```
 
+Claude Code passes the path to the workflow as its `args`. Given a run directory,
+the runner first runs `apd-gauntlet show-run-config <run-dir> --json` to load and
+validate that run's `.apd-run.yaml`, then works in that directory. The folder name
+must be the run's `run_id`, which is how `init-run` creates it. The runner also
+accepts the parsed `.apd-run.yaml` itself as `args`, as an object or a JSON string,
+and then works in `runs/<run_id>`.
+
 Work through [Preflight](#preflight-confirm-scaffolding-is-in-place) first to
 confirm the run is ready. The specialists run as subagents of your Claude Code
-session, so this is an interactive, **in-session (foreground)** operation — it is
-not meant to be driven headlessly.
+session, so this is an interactive, **in-session** operation — it is not meant to
+be driven headlessly.
 
-> **Run it in the foreground (in-session).** The runner dispatches each specialist
-> as a subagent of your live Claude Code session. Both supported drive modes are
-> foreground: (1) prompt Claude to run the workflow in your session, as above; or
-> (2) drive it explicitly with `apd-gauntlet plan-run` (below). Do **not** launch
-> the runner in the background (`run_in_background`) or headlessly — a background
-> launch can interrupt the specialist dispatches mid-flight (the subagents are
-> cancelled and no phase output is written), leaving an empty or partial run
-> directory. If a run is interrupted, **re-invoke it in the foreground**; the
-> runner is resumable: the runner calls `apd-gauntlet resume-plan` once and skips
-> every agent step whose outputs are already present and valid.
+> **Keep the launching session open until the run ends.** The runner dispatches
+> each specialist as a subagent of your live Claude Code session. Both supported
+> drive modes are in-session: (1) prompt Claude to run the workflow, as above; or
+> (2) drive it explicitly with `apd-gauntlet plan-run` (below). Claude Code reports
+> every workflow launch as "Workflow launched in background", including a correct
+> one; the run still belongs to your session. If the session ends, or the workflow
+> is launched headlessly with no session to return to, the specialist dispatches
+> are interrupted mid-flight (the subagents are cancelled and no phase output is
+> written), leaving an empty or partial run directory. If a run is interrupted,
+> **launch it again from a session you keep open**; the runner is resumable: it
+> calls `apd-gauntlet resume-plan` once and skips every agent step whose outputs
+> are already present and valid.
 >
 > For the explicit foreground drive, run the deterministic CLI phases yourself
 > (`resume-plan` first, whose step map tells you which agent steps to skip, then
@@ -453,7 +463,9 @@ runner stops before dispatching any other step when the run directory was create
 by another framework major (`resume-plan` exits 3: resume it with the matching
 engine) or when the installed engine is older than the plugin and has no
 `resume-plan` command (upgrade `apd-gauntlet` to 1.7.1 with
-`pip install --upgrade "apd-gauntlet>=1.7.1,<2"`).
+`pip install --upgrade "apd-gauntlet>=1.7.1,<2"`). Launched with a run directory,
+it also stops when the engine has no `show-run-config` command: upgrade the
+engine, or pass the parsed `.apd-run.yaml` as the workflow's `args`.
 
 ## Step 3: Read the advisory report
 

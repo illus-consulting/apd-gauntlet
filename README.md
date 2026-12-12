@@ -95,7 +95,7 @@ This creates `runs/apd-YYYYMMDD-my-feature/` (gitignored, so a real report is ne
 Run the apd-gauntlet workflow on runs/apd-YYYYMMDD-my-feature/
 ```
 
-> **Run it in the foreground** — the nine specialists run as subagents of your live session. Don't run it in the background or headlessly, which can interrupt the dispatches and leave an empty run directory. See **[docs/running-the-gauntlet.md](https://github.com/illus-consulting/apd-gauntlet/blob/main/docs/running-the-gauntlet.md)** for the full operator guide (preflight, code recon, threat-model and attack-path passes).
+> **Keep the session open** — the nine specialists run as subagents of your live session. Keep that session open until the run ends, and don't launch it headlessly: a session that ends interrupts the dispatches and leaves an empty run directory. See **[docs/running-the-gauntlet.md](https://github.com/illus-consulting/apd-gauntlet/blob/main/docs/running-the-gauntlet.md)** for the full operator guide (preflight, code recon, threat-model and attack-path passes).
 
 The runner builds the domain skill, runs intake, dispatches the nine lens agents by tier, then synthesizes and runs a report-completeness audit that **blocks rather than ships a degraded report**. It finishes in ~10–30 minutes depending on artifact volume.
 
