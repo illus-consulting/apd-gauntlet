@@ -82,6 +82,7 @@ Non-breaking additive change.
 - **`unmapped_attack_techniques` added** to each `bottleneck_overlays[]` item of `defense-graph.schema.json`: an optional list of `{technique, mapped_sub_techniques}` naming the exposed ATT&CK techniques that no `candidate_d3fend` entry counters. `analyze-attack-paths` always writes it; a `defense-graph.yaml` from an earlier run omits it and stays valid.
 - **`risk-intake.json`** (`apd-gauntlet-risk-intake/1`) is a new derived export, not a run input. See [risk-intake-export.md](risk-intake-export.md).
 - **`cluster-candidates.yaml`** gains an optional top-level `trust_boundaries` list (`boundary_id`, `name`, crossed asset names) and an optional `trust_boundaries` on each member. **`cluster-decisions.yaml`** gains an optional `added_trust_boundaries` on a decision. Documents without them stay valid.
+- **`run_config` added** to `agent-receipt.schema.json`: an optional object (`engine_version`, `run_dir`, `config`) holding the `apd-gauntlet show-run-config --json` output. Only the worker that loads a run's configuration sets it, when the workflow is launched with a run directory (#67).
 
 Packs and consumers need no changes: existing findings stay valid without the field.
 

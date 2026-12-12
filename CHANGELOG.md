@@ -63,6 +63,48 @@ All notable changes to this project will be documented in this file. Format base
 
 ### Fixed
 
+- **The documented launch works: the workflow accepts a run directory.** "Run the
+  apd-gauntlet workflow on runs/<id>/" passes the path as the workflow's `args`,
+  which the runner rejected as invalid JSON. Given a run directory, the runner now
+  runs the new read-only `apd-gauntlet show-run-config <run-dir> --json` to load
+  and validate that run's `.apd-run.yaml`, then works in that directory. The
+  folder name must be the run's `run_id`. The parsed `.apd-run.yaml`, as an
+  object or a JSON string, is still accepted. A path with characters other than
+  letters, digits, `.`, `_`, `-` and `/` is refused before anything is
+  dispatched. The docs and the workflow description state this, and now say
+  what keeps a run alive: the launching session must stay open (Claude Code
+  reports every launch as "Workflow launched in background"). (#67)
+- **The report's license notice names the library versions that were bundled.**
+  `vendor-licenses.txt` still listed React 19.3.0, Cytoscape.js 3.34.3 and
+  cytoscape-dagre 4.0.1 after those were bumped, because the build script
+  hard-coded them. It now reads the pinned versions from `package.json`.
+- **The report auditor is told which run to audit, and its definition matches what
+  the workflow reads.** The auditor's prompt now gives the run directory and full
+  paths; without them it looked for `40-synthesis/` at the repository root and
+  could audit another run. Its definition asked for a receipt while the workflow
+  parsed a critique ending in `GATE: pass` or `GATE: fail`; the definition now
+  describes that critique-and-gate message. (#66)
+- **`audit-report` no longer fails a report whose D3FEND overlay correctly has no
+  candidates.** `d3fend_overlay_present` now compares overlays per `edge_id`: each
+  overlay in `defense-graph.yaml` must reach `data.js` with the same candidate
+  D3FEND ids, and an empty list on both sides passes. It required every overlay to
+  have candidates, so a run with one such overlay was blocked however often the
+  report was rebuilt. A failure now names the missing, unexpected and mismatched
+  edges. (#63)
+- **The report writer is told to read the threat-model findings.** Its prompt and
+  definition name `40-threat-model/threat-model.findings.yaml` (`tmeval-*`)
+  alongside the deduped and attack-path findings, so its narrative covers every
+  finding `metrics.yaml` counts. A test ties that list to the files the rollup
+  loads. (#65)
+- **The report remediation loop rebuilds and re-audits.** Every `build-report` and
+  `audit-report` step in the workflow now always runs. They were skipped once their
+  outputs existed, so after a failed first audit the remediation rounds rebuilt
+  nothing, re-read the stale audit and could never pass, and re-running after fixing
+  the cause failed the same way. A resumed run now rebuilds the report too. (#62)
+- **Lens specialists can edit their own output files.** The nine lens agents list
+  the `Edit` tool. Their definitions already told them to add records as they go,
+  which `Write` alone cannot do, so a one-line correction meant rewriting the whole
+  file. (#70)
 - **`export-risk-intake` replaces its target and never writes through it.** The
   intake is written to a new file beside the target and renamed over it. A run
   folder received from someone else can hold `risk-intake.json` as a link to a
@@ -135,37 +177,6 @@ All notable changes to this project will be documented in this file. Format base
 
 ### Fixed
 
-- **The report's license notice names the library versions that were bundled.**
-  `vendor-licenses.txt` still listed React 19.3.0, Cytoscape.js 3.34.3 and
-  cytoscape-dagre 4.0.1 after those were bumped, because the build script
-  hard-coded them. It now reads the pinned versions from `package.json`.
-- **The report auditor is told which run to audit, and its definition matches what
-  the workflow reads.** The auditor's prompt now gives the run directory and full
-  paths; without them it looked for `40-synthesis/` at the repository root and
-  could audit another run. Its definition asked for a receipt while the workflow
-  parsed a critique ending in `GATE: pass` or `GATE: fail`; the definition now
-  describes that critique-and-gate message. (#66)
-- **`audit-report` no longer fails a report whose D3FEND overlay correctly has no
-  candidates.** `d3fend_overlay_present` now compares overlays per `edge_id`: each
-  overlay in `defense-graph.yaml` must reach `data.js` with the same candidate
-  D3FEND ids, and an empty list on both sides passes. It required every overlay to
-  have candidates, so a run with one such overlay was blocked however often the
-  report was rebuilt. A failure now names the missing, unexpected and mismatched
-  edges. (#63)
-- **The report writer is told to read the threat-model findings.** Its prompt and
-  definition name `40-threat-model/threat-model.findings.yaml` (`tmeval-*`)
-  alongside the deduped and attack-path findings, so its narrative covers every
-  finding `metrics.yaml` counts. A test ties that list to the files the rollup
-  loads. (#65)
-- **The report remediation loop rebuilds and re-audits.** Every `build-report` and
-  `audit-report` step in the workflow now always runs. They were skipped once their
-  outputs existed, so after a failed first audit the remediation rounds rebuilt
-  nothing, re-read the stale audit and could never pass, and re-running after fixing
-  the cause failed the same way. A resumed run now rebuilds the report too. (#62)
-- **Lens specialists can edit their own output files.** The nine lens agents list
-  the `Edit` tool. Their definitions already told them to add records as they go,
-  which `Write` alone cannot do, so a one-line correction meant rewriting the whole
-  file. (#70)
 - **A resumed run decides agent skips from the new `apd-gauntlet resume-plan`
   command, and agent prompts no longer carry a resume guard they cannot run.**
   The read-only `apd-gauntlet resume-plan <run-dir> [--json]` reports, for each
