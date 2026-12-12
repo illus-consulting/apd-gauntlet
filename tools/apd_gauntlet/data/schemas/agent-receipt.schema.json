@@ -57,6 +57,28 @@
         "editorial_failed": { "type": "integer", "minimum": 0 }
       }
     },
+    "run_config": {
+      "description": "The `apd-gauntlet show-run-config --json` output, copied verbatim by the worker that loads a run's configuration, so the workflow can be launched with a run directory. Optional.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine_version", "run_dir", "config"],
+      "properties": {
+        "engine_version": { "type": "string" },
+        "run_dir": { "type": "string", "minLength": 1 },
+        "config": { "type": "object" }
+      }
+    },
+    "run_config": {
+      "description": "The `apd-gauntlet show-run-config --json` output, copied verbatim by the worker that loads a run's configuration, so the workflow can be launched with a run directory. Optional.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine_version", "run_dir", "config"],
+      "properties": {
+        "engine_version": { "type": "string" },
+        "run_dir": { "type": "string", "minLength": 1 },
+        "config": { "type": "object" }
+      }
+    },
     "resume_plan": {
       "description": "The `apd-gauntlet resume-plan --json` output, copied verbatim by the resume-plan worker, so the workflow can skip agent steps whose outputs are already complete. Optional.",
       "type": "object",

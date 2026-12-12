@@ -1,0 +1,589 @@
+schema_version: 1
+generated_by: rollup
+count: 65
+findings:
+- id: avail-235dacf0
+  severity: high
+  apd_goal: availability
+  disposition: gap
+  title: No per-integration resource quota; one of 2000+ in-process integrations can stall the Core event loop or recorder DB
+  summary: 2000+ integrations share Core's single event loop and recorder DB with no per-integration resource quota, so one slow or misbehaving integration degrades the whole platform's availability.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2
+  last_line: 102
+- id: avail-4be2dd70
+  severity: high
+  apd_goal: availability
+  disposition: gap
+  title: No rate limit on Core REST/WS boundary, including the WS auth_required handshake and expensive routes
+  summary: The Core REST and WebSocket boundary has no documented rate limit; unauthenticated WS auth_required handshakes and expensive REST routes can exhaust the single event loop.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 103
+  last_line: 162
+- id: avail-5af6fee5
+  severity: medium
+  apd_goal: availability
+  disposition: gap
+  title: Supervisor backup is the sole recovery path with no RTO/RPO, restore verification, or retention
+  summary: Full/partial Supervisor backups are the only recovery mechanism for the single-host instance, yet no recovery-time/recovery-point objective, restore-test cadence, or retention is defined.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 163
+  last_line: 259
+- id: avail-754cfc01
+  severity: medium
+  apd_goal: availability
+  disposition: gap
+  title: No availability SLO/SLI declared for the Core device-control + alarm path
+  summary: Home Assistant Core declares no availability target, SLI, or error budget for its consequential device-control/alarm/lock path, so reachability against a stated objective cannot be verified.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 260
+  last_line: 363
+- id: avail-a292763c
+  severity: high
+  apd_goal: availability
+  disposition: gap
+  title: mobile_app webhook entrypoint has no rate limit, exhausting the single Core event loop
+  summary: handle_webhook accepts unauthenticated webhook_id-keyed requests that drive blocking service calls on the single Core event loop with no observed rate limit, enabling resource-exhaustion DoS of the w…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 364
+  last_line: 466
+- id: avail-a2cfd41c
+  severity: low
+  apd_goal: availability
+  disposition: gap
+  title: Push-notification delivery depends on a single Firebase relay with no stated availability SLA
+  summary: Mobile push notifications (including alarm/security alerts) route through a single hosted Firebase Cloud Functions relay whose availability characteristics and SLA are unstated.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 467
+  last_line: 553
+- id: conf-2029ce78
+  severity: high
+  apd_goal: confidentiality
+  disposition: risk
+  title: Android Companion trusts user-installed CAs with no certificate pinning, exposing tokens and PII in transit to MitM
+  summary: '`TLSHelper.setupOkHttpClientSSLSocketFactory` initializes the OkHttp trust manager from the AndroidCAStore, which includes user-installed CAs, and applies no fixed-server pinning; a user-installed/ma…'
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 554
+  last_line: 660
+- id: conf-205c53a5
+  severity: high
+  apd_goal: confidentiality
+  disposition: gap
+  title: Android Companion Room database stores location history and bearer tokens as unencrypted SQLite (no SQLCipher)
+  summary: '`DatabaseModule.provideAppDatabase` builds the Room AppDatabase with no SQLCipher/openHelperFactory, so the location_history table (raw lat/long) and the ServerSessionInfo access/refresh tokens persi…'
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 661
+  last_line: 724
+- id: conf-3060c50e
+  severity: high
+  apd_goal: confidentiality
+  disposition: gap
+  title: Access token crosses the native-to-WebView JS external-auth bridge in cleartext to a remotely-served frontend
+  summary: The Companion apps hand the Core access token to the in-WebView frontend over the external-auth JS bridge (window.externalAppV2 / webkit.messageHandlers) in cleartext; the frontend is the remote self…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 725
+  last_line: 854
+- id: conf-7a74a4a0
+  severity: medium
+  apd_goal: confidentiality
+  disposition: risk
+  title: iOS Companion compiles git-tracked GoogleService-Info Firebase config secrets into the IPA, recoverable by static analysis
+  summary: '`AppDelegate.setupFirebase` initializes Firebase from a git-tracked GoogleService-Info plist bundled into the IPA, so the Firebase project config (API key, sender/app IDs) is recoverable from any ins…'
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 855
+  last_line: 964
+- id: conf-a30cca33
+  severity: high
+  apd_goal: confidentiality
+  disposition: risk
+  title: iOS Companion stores access/refresh tokens in Keychain with default (non-hardened) accessibility
+  summary: '`ServerManagerKeychain` persists the OAuth access/refresh tokens via KeychainAccess with no explicit kSecAttrAccessible set in source, defaulting to AccessibleWhenUnlocked (device-migratable) rather…'
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 965
+  last_line: 1068
+- id: conf-ef49b4b0
+  severity: medium
+  apd_goal: confidentiality
+  disposition: gap
+  title: GET /api/config returns instance latitude/longitude, config_dir and whitelist_external_dirs in cleartext to any bearer holder
+  summary: The /api/config response exposes precise instance geolocation, the on-disk config directory, and the external-directory allowlist to any authenticated token holder regardless of scope, with no per-da…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 1069
+  last_line: 1176
+- id: intg-2b80f92e
+  severity: low
+  apd_goal: integrity
+  disposition: risk
+  title: mobile_app webhook rejects invalid plaintext JSON but documents no validation error for invalid encrypted JSON
+  summary: The webhook contract returns 400 for invalid plaintext JSON but explicitly does not for invalid encrypted JSON, leaving malformed decrypted payloads without a defined reject-on-fail / dead-letter beh…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 1177
+  last_line: 1258
+- id: intg-8b158cfe
+  severity: high
+  apd_goal: integrity
+  disposition: gap
+  title: Core integrations consume untrusted device/cloud responses with no central response validation while running unsandboxed at Core's full pri…
+  summary: Integration responses and forged inbound webhooks from untrusted devices/clouds are trusted per-integration with no central schema/response validation, and a single integration's tampering reaches al…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 1259
+  last_line: 1364
+- id: dist-66e3e208
+  severity: high
+  apd_goal: distributed
+  disposition: gap
+  title: Single-host single-process Core is a platform-wide single point of failure with no replication or multi-node topology
+  summary: HA Core, the auth subsystem, the Recorder DB, Supervisor, and os-agent all run in one process or one host with no clustering, no replication, and no second failure domain, so host loss takes the enti…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 1365
+  last_line: 1498
+- id: dist-69bbaf5c
+  severity: medium
+  apd_goal: distributed
+  disposition: gap
+  title: No replication topology for the Recorder DB or .storage; the single live copy of all state and secrets has no replica
+  summary: The Recorder history DB and the .storage estate (auth, tokens, integration secrets) exist as a single live copy on the one host with no primary/replica, quorum, or cross-node replication; the Supervi…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 1499
+  last_line: 1615
+- id: dist-a0ea311c
+  severity: low
+  apd_goal: distributed
+  disposition: blocked
+  title: DNS resolution topology (plugin-dns CoreDNS) as a potential single dependency for the HA network is undocumented
+  summary: The HAOS topology routes the HA network's DNS through a single CoreDNS plugin container, but the artifacts do not document its redundancy, fallback resolver, or failure behavior, so whether DNS is a…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 1616
+  last_line: 1707
+- id: dist-b98dc00a
+  severity: high
+  apd_goal: distributed
+  disposition: gap
+  title: 2000+ integrations share Core's single process and event loop with no failure-domain isolation, preventing fault containment or horizontal…
+  summary: Every integration runs in-process at Core's full privilege on the one asyncio event loop with no isolation boundary, so the integration tier cannot be scaled out, partitioned, or fault-contained — on…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 1708
+  last_line: 1832
+- id: dist-d08ed969
+  severity: medium
+  apd_goal: distributed
+  disposition: gap
+  title: Control plane (Supervisor/os-agent) and data plane (Core) share one host and one failure domain
+  summary: The Supervisor control plane that manages Core's lifecycle, and the os-agent host bridge, are co-resident host-root processes on the same host as the Core data plane, so a control-plane fault or host…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 1833
+  last_line: 1951
+- id: ephem-053957f3
+  severity: high
+  apd_goal: ephemeral
+  disposition: gap
+  title: Device webhook_id is a permanent bearer-less credential with no rotation or expiry that actuates services
+  summary: The per-device webhook_id minted at mobile registration is a permanent, unscoped, bearer-less secret with no rotation or expiry; possession alone calls arbitrary services for the life of the registra…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 1952
+  last_line: 2071
+- id: ephem-9915ab91
+  severity: high
+  apd_goal: ephemeral
+  disposition: gap
+  title: Long-Lived Access Tokens are valid for 10 years with no rotation, the longest-lived static credential in the system
+  summary: User-generated Long-Lived Access Tokens are issued with a 10-year validity, no rotation mechanism, and no per-token risk-tiered expiry, making each one a decade-long static bearer credential to the f…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2072
+  last_line: 2192
+- id: ephem-9c322627
+  severity: medium
+  apd_goal: ephemeral
+  disposition: risk
+  title: Add-on images are pinned to a mutable floating base tag (:trixie) rather than an immutable digest
+  summary: The add-on build pins its base image to the floating :trixie tag while the Core image pins base layers and binaries by sha256 digest, so add-on rebuilds can silently pull a mutated base, undermining…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2193
+  last_line: 2299
+- id: ephem-a879a34b
+  severity: medium
+  apd_goal: ephemeral
+  disposition: gap
+  title: Owner account holds a standing unconditional all-access grant with no just-in-time elevation for admin operations
+  summary: The owner principal is hard-coded to unconditional all-access for the life of the account, with no just-in-time elevation, time-boxed admin grant, or step-up for consequential operations, so the stan…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2300
+  last_line: 2413
+- id: ephem-db8641be
+  severity: medium
+  apd_goal: ephemeral
+  disposition: blocked
+  title: Web/portal session absolute lifetime, idle timeout, and behavior on credential change are unspecified
+  summary: Beyond the documented 1800s access-token TTL and the never-expiring refresh token, the artifacts do not specify a maximum portal session lifetime, idle timeout, or session-invalidation behavior on pa…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2414
+  last_line: 2511
+- id: ephem-f19f24f9
+  severity: high
+  apd_goal: ephemeral
+  disposition: gap
+  title: Home Assistant refresh tokens never expire and are not rotated, valid until manual deletion
+  summary: Normal and long-lived refresh tokens have no absolute lifetime, no automatic rotation, and no expiry binding; they remain valid until a user manually deletes them, so a stolen refresh token is replay…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2512
+  last_line: 2643
+- id: resil-93866115
+  severity: medium
+  apd_goal: resilient
+  disposition: gap
+  title: No enumerated failure-mode catalog or declared graceful-degradation modes for the Core automation platform
+  summary: The design enumerates no failure modes (integration unavailable, recorder DB full, push relay down, host loss) with their user-visible effect, and declares no degradation modes (read-only, last-known…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2644
+  last_line: 2764
+- id: auth-1787eae1
+  severity: high
+  apd_goal: authenticity
+  disposition: gap
+  title: Android Companion verifies the server with default CA trust plus user-installed CAs and no pinning, so the backend identity is forgeable to…
+  summary: The custom TLS factory trusts user-installed CAs with no certificate/public-key pinning, so a MitM with an installed CA impersonates the self-hosted backend.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2765
+  last_line: 2863
+- id: auth-23048c0c
+  severity: high
+  apd_goal: authenticity
+  disposition: gap
+  title: Inter-service calls (Supervisor->Core, CLI->Supervisor, Core->push relay) carry no payload-level signing, relying on bearer/transport ident…
+  summary: Cross-service requests are authenticated by bearer token or local socket only, with no per-message workload-identity signature, so a host-root-plane compromise forges any peer.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2864
+  last_line: 2972
+- id: auth-3794d338
+  severity: high
+  apd_goal: authenticity
+  disposition: gap
+  title: Companion apps and Core have no hardware device attestation (Play Integrity / App Attest), so the backend has no genuine-client proof
+  summary: No Play Integrity / App Attest / key attestation anywhere; the backend cannot cryptographically verify a request came from a genuine, untampered app on a genuine device.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 2973
+  last_line: 3071
+- id: auth-3dbf15e7
+  severity: high
+  apd_goal: authenticity
+  disposition: gap
+  title: IndieAuth authorization-code flow on the mobile public client omits PKCE, so an intercepted code redeems for tokens
+  summary: The token endpoint binds the authorization code only to a public client_id (the redirect URL) with no PKCE code_verifier, so a code intercepted at a custom-scheme redirect is redeemable.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3072
+  last_line: 3173
+- id: auth-3f2314a4
+  severity: high
+  apd_goal: authenticity
+  disposition: gap
+  title: mobile_app webhook authenticates by possession of a 32-hex webhook_id alone, with no caller identity or signature
+  summary: The mobile_app webhook entrypoint accepts a webhook_id as the sole identity proof — no bearer, no per-request signature, no caller authentication.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3174
+  last_line: 3280
+- id: auth-4e7d1059
+  severity: medium
+  apd_goal: authenticity
+  disposition: risk
+  title: Add-on user identity is asserted via unsigned X-Remote-User-* headers the add-on must trust on faith
+  summary: Ingress conveys the authenticated user to an add-on as plain injected X-Remote-User-* headers with no signature, so the add-on cannot independently verify the asserted identity.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3281
+  last_line: 3368
+- id: auth-6924f467
+  severity: critical
+  apd_goal: authenticity
+  disposition: gap
+  title: os-agent D-Bus host-root methods (AddSSHAuthKey, ScheduleWipeDevice) verify no caller identity before host-root ops
+  summary: os-agent exposes host-root D-Bus methods that perform privileged operations with no cryptographic or platform verification of the calling identity.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3369
+  last_line: 3479
+- id: auth-7162fd48
+  severity: high
+  apd_goal: authenticity
+  disposition: gap
+  title: MFA/TOTP is optional and user-opt-in with no enforced AAL, so the all-access owner account can be password-only
+  summary: TOTP MFA is available but per-user opt-in via the profile page; no surface — including the unconditional all-access owner — mandates a second factor and no AAL target is declared.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3480
+  last_line: 3582
+- id: auth-8a380b11
+  severity: medium
+  apd_goal: authenticity
+  disposition: gap
+  title: No SBOM or SLSA build provenance over Core/Supervisor/add-on/mobile builds, so a swapped dependency or artifact is unattested
+  summary: Build artifacts ship with no generated/signed SBOM and no build-provenance attestation, so the composition and origin of a release cannot be verified.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3583
+  last_line: 3675
+- id: auth-8f0d8172
+  severity: high
+  apd_goal: authenticity
+  disposition: gap
+  title: Add-on image signing (Cosign) is a developer recommendation, not enforced by admission control, and base images are pinned to a mutable tag
+  summary: Image signing is advisory best-practice with no verification gate at install/run, and the Supervisor base image is a floating tag — unsigned/tampered artifacts run unverified.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3676
+  last_line: 3776
+- id: auth-dfed90e4
+  severity: medium
+  apd_goal: authenticity
+  disposition: risk
+  title: trusted_networks (IP-address) and legacy api_password auth providers accept network position or a static shared secret as identity proof
+  summary: Auth providers include IP-address-based trusted_networks and a legacy shared api_password, both of which prove no individual identity and are spoofable/replayable.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3777
+  last_line: 3863
+- id: auth-ea69d3a2
+  severity: high
+  apd_goal: authenticity
+  disposition: risk
+  title: Native<->WebView external-auth bridge dispatches on remote-frontend messages with only doc-only, unenforced callback-origin verification
+  summary: The JS bridge that carries the access token native<->WebView relies on a documented 'verify the callback name' convention with no enforced origin/integrity check on the remotely-served frontend messa…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3864
+  last_line: 3965
+- id: immut-5a5ef5bd
+  severity: medium
+  apd_goal: immutability
+  disposition: gap
+  title: Add-on and base images reference mutable floating tags with no digest pinning or immutable deployment record, so what runs in a container i…
+  summary: The mosquitto add-on build_from pins to floating ghcr.io base-debian:trixie tags and the core Dockerfile takes an unpinned BUILD_FROM, so the image actually deployed can change under a fixed referenc…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 3966
+  last_line: 4088
+- id: nonrep-af1c55d3
+  severity: high
+  apd_goal: non_repudiation
+  disposition: gap
+  title: logbook entries carry null context_user_id, so even the state-history surface lacks an attributable actor for consequential state changes
+  summary: The only persisted trace of state changes (logbook) records context_user_id as null in the documented sample, so a consequential action cannot be tied to the user, token, or principal that caused it.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 4089
+  last_line: 4191
+- id: nonrep-d23de889
+  severity: medium
+  apd_goal: non_repudiation
+  disposition: blocked
+  title: Time-source discipline for event ordering (NTP topology, drift bounds, timestamp precision) is unspecified across Core, Supervisor, and os-…
+  summary: No artifact specifies the time source, NTP discipline, drift bounds, or timestamp precision that any future audit (or the existing logbook timestamps) would rely on for reliable event ordering.
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 4192
+  last_line: 4273
+- id: merged-4f0fe6c1
+  severity: medium
+  apd_goal: availability
+  disposition: gap
+  title: Supervisor health-check depth and watchdog auto-recovery / restart policy for Core and add-ons are undocumented, so failure detection and r…
+  summary: The artifacts do not document the Supervisor's liveness/readiness/dependency health-check depth or its watchdog/observer auto-recovery and add-on restart policy, so on this single-host instance neith…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 4274
+  last_line: 4357
+- id: merged-66801b1b
+  severity: high
+  apd_goal: integrity
+  disposition: gap
+  title: Core and Supervisor emit no attributable security-audit record over the consequential-action surface (device actuation, auth lifecycle, pri…
+  summary: 'There is no security-purposed audit stream in Core or Supervisor: admin-gated state writes and service calls that actuate locks/alarms, the entire auth/token/credential lifecycle, and the host-root-e…'
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 4358
+  last_line: 4528
+- id: merged-a49cb674
+  severity: critical
+  apd_goal: confidentiality
+  disposition: gap
+  title: Recorder history DB persists home-occupancy/geolocation state with neither encryption nor tamper-evidence at rest
+  summary: The Recorder history store holds raw presence, geolocation, and lock/alarm state with no encryption-at-rest and no append-only/WORM/content-hash protection, so any filesystem or DB read both disclose…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 4529
+  last_line: 4702
+- id: merged-0ccd3ea6
+  severity: high
+  apd_goal: non_repudiation
+  disposition: gap
+  title: 2000+ in-process integrations and the recorder write path share one asyncio event loop with no per-integration timeout, bulkhead, or circui…
+  summary: Every one of 2000+ integrations and the recorder write path run on Core's single shared asyncio loop with no per-call timeout, circuit breaker, bulkhead, or execution-time budget, so one slow or host…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 4703
+  last_line: 4855
+- id: merged-1119b0be
+  severity: critical
+  apd_goal: immutability
+  disposition: gap
+  title: Core .storage is plaintext JSON with no content MAC, version history, or drift detection, so a file-write tampers keys/policy and config ch…
+  summary: All Home Assistant .storage (refresh-token jwt_keys, user/group policy, integration secrets, plus configuration.yaml) is mutable plaintext gated only by 0600 file permissions, with no content MAC, no…
+  file: 40-synthesis/deduped-findings.yaml
+  first_line: 4856
+  last_line: 5068
+- id: apath-069b3352
+  severity: high
+  apd_goal: ephemeral
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: leaked_device_webhook_id -> mobile_app_webhook_api in 1 hop(s)'
+  summary: Path from leaked_device_webhook_id to mobile_app_webhook_api in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 3
+  last_line: 39
+- id: apath-1c6e6d93
+  severity: high
+  apd_goal: ephemeral
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: compromised_user_session_token -> user_credentials_store in 1 hop(s)'
+  summary: Path from compromised_user_session_token to user_credentials_store in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 40
+  last_line: 78
+- id: apath-2f99eb69
+  severity: high
+  apd_goal: integrity
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: compromised_third_party_integration -> integration_secret_storage in 1 hop(s)'
+  summary: Path from compromised_third_party_integration to integration_secret_storage in 1 hop(s); feasibility=medium; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 79
+  last_line: 117
+- id: apath-37351bc1
+  severity: high
+  apd_goal: authenticity
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: supply_chain_attacker -> supervisor_docker_control_plane in 1 hop(s)'
+  summary: Path from supply_chain_attacker to supervisor_docker_control_plane in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 118
+  last_line: 155
+- id: apath-5390f103
+  severity: critical
+  apd_goal: confidentiality
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: physical_thief_with_stolen_device -> user_credentials_store in 1 hop(s)'
+  summary: Path from physical_thief_with_stolen_device to user_credentials_store in 1 hop(s); feasibility=high; severity_sum=4; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 156
+  last_line: 195
+- id: apath-58d38c18
+  severity: high
+  apd_goal: confidentiality
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: physical_thief_with_stolen_device -> mobile_stored_session_and_refresh_tokens in…'
+  summary: Path from physical_thief_with_stolen_device to mobile_stored_session_and_refresh_tokens in 1 hop(s); feasibility=medium; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 196
+  last_line: 233
+- id: apath-5943bd97
+  severity: high
+  apd_goal: authenticity
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: compromised_backend_or_response -> mobile_stored_session_and_refresh_tokens in 1…'
+  summary: Path from compromised_backend_or_response to mobile_stored_session_and_refresh_tokens in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 234
+  last_line: 272
+- id: apath-6f901446
+  severity: high
+  apd_goal: ephemeral
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: compromised_user_session_token -> refresh_token_jwt_signing_keys in 1 hop(s)'
+  summary: Path from compromised_user_session_token to refresh_token_jwt_signing_keys in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 273
+  last_line: 311
+- id: apath-81ea3f91
+  severity: high
+  apd_goal: confidentiality
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: physical_thief_with_stolen_device -> mobile_on_device_location_and_entity_cache i…'
+  summary: Path from physical_thief_with_stolen_device to mobile_on_device_location_and_entity_cache in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 312
+  last_line: 349
+- id: apath-89ebba8a
+  severity: critical
+  apd_goal: authenticity
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: internal_lateral_attacker -> supervisor_docker_control_plane in 1 hop(s)'
+  summary: Path from internal_lateral_attacker to supervisor_docker_control_plane in 1 hop(s); feasibility=high; severity_sum=4; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 350
+  last_line: 387
+- id: apath-95a6ebd6
+  severity: high
+  apd_goal: non_repudiation
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: compromised_admin_session -> user_permission_policy_engine in 1 hop(s)'
+  summary: Path from compromised_admin_session to user_permission_policy_engine in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 388
+  last_line: 425
+- id: apath-98522141
+  severity: low
+  apd_goal: authenticity
+  disposition: uncertainty
+  title: Suppressed risk attack paths collapsed into one aggregate
+  summary: 1528 additional risk-eligible attack path(s) of 1545 enumerated were suppressed from the findings file (per-pair cap = 1 risk finding(s) per attacker x crown-jewel pair). Only the worst path per pair…
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 426
+  last_line: 456
+- id: apath-9cb7577b
+  severity: high
+  apd_goal: integrity
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: malicious_or_compromised_addon -> refresh_token_jwt_signing_keys in 1 hop(s)'
+  summary: Path from malicious_or_compromised_addon to refresh_token_jwt_signing_keys in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 457
+  last_line: 495
+- id: apath-a5e48149
+  severity: high
+  apd_goal: authenticity
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: network_mitm -> mobile_stored_session_and_refresh_tokens in 1 hop(s)'
+  summary: Path from network_mitm to mobile_stored_session_and_refresh_tokens in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 496
+  last_line: 533
+- id: apath-b3a517fc
+  severity: high
+  apd_goal: confidentiality
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: physical_thief_with_stolen_device -> recorder_history_db in 1 hop(s)'
+  summary: Path from physical_thief_with_stolen_device to recorder_history_db in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 534
+  last_line: 573
+- id: apath-d37b5700
+  severity: high
+  apd_goal: authenticity
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: unauthenticated_internet -> user_credentials_store in 1 hop(s)'
+  summary: Path from unauthenticated_internet to user_credentials_store in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 574
+  last_line: 611
+- id: apath-df6be909
+  severity: high
+  apd_goal: availability
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: unauthenticated_internet -> recorder_history_db in 1 hop(s)'
+  summary: Path from unauthenticated_internet to recorder_history_db in 1 hop(s); feasibility=medium; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 612
+  last_line: 648
+- id: apath-ff51339a
+  severity: high
+  apd_goal: authenticity
+  disposition: risk
+  title: 'High-feasibility attack path with no capability coverage: internal_lateral_attacker -> user_credentials_store in 1 hop(s)'
+  summary: Path from internal_lateral_attacker to user_credentials_store in 1 hop(s); feasibility=high; severity_sum=3; mitigations on path=0.
+  file: 40-synthesis/attack-path.findings.yaml
+  first_line: 649
+  last_line: 686
+- id: tmeval-5c02d052
+  severity: high
+  apd_goal: authenticity
+  disposition: risk
+  title: Threat model asserts standard X509 validation mitigates Android server spoofing that conf-2029ce78 and auth-1787eae1 contradict
+  summary: 'Authored baseline entry tm-f8db6c3a (Android Companion, Spoofing) claims mitigation: "TLSHelper uses standard X509 validation (cev-f6000002); the mTLS client key is in the hardware-backed Keystore."…'
+  file: 40-threat-model/threat-model.findings.yaml
+  first_line: 14
+  last_line: 111

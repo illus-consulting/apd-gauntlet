@@ -69,9 +69,10 @@ plugin), **you don't have to memorize any commands.** Describe what you want in 
 recognizes the intent, scaffolds the run with the CLI, dispatches the nine specialist agents, and builds
 the report — then you can ask follow-up questions about the results in the same conversation.
 
-> **Run it in the foreground.** The nine specialists run as subagents of your live session. Don't ask
-> Claude to run it in the background or headlessly — that can interrupt the agent dispatches and leave an
-> empty run folder. Keep the session open while it works (~10–30 minutes).
+> **Keep the session open.** The nine specialists run as subagents of your live session. Keep the
+> session open while it works (~10–30 minutes), and don't launch it headlessly: a session that ends
+> interrupts the agent dispatches and leaves an empty run folder. Claude Code says "Workflow launched in
+> background" for every launch; that message is expected.
 
 ### Start a review from scratch
 
@@ -267,8 +268,8 @@ Turn these on in `.apd-run.yaml` (or just ask Claude to):
 ## Troubleshooting
 
 - **`No matching distribution` on `pip install`** — upgrade pip and confirm Python ≥ 3.10.
-- **Empty run folder after a run** — it was driven in the background; re-run in a **foreground** Claude
-  Code session and keep it open.
+- **Empty run folder after a run** — the session that launched it ended before the run did, or it was
+  launched headlessly; launch it again from a Claude Code session and keep that session open.
 - **`validate` reports errors** — the run is incomplete; re-run the gauntlet (the report gate blocks
   shipping degraded output by design).
 - **Graphs blank in the HTML** — serve the report over `python3 -m http.server` instead of opening

@@ -849,6 +849,27 @@ def test_d3fend_overlay_fails_when_unmapped_techniques_are_dropped_from_the_repo
     assert "candidate_mismatch_edges=[]" in check["detail"], check["detail"]
 
 
+def test_d3fend_overlay_fails_when_the_report_loses_the_mapped_sub_techniques(tmp_path):
+    """The report says "D3FEND maps T1565 only at sub-technique level: cite T1565.001".
+    With the list lost it would say there is no mapping at any level."""
+    dst = _copy_example(tmp_path)
+    rendered = _unmapped_overlay("e1")
+    rendered["unmapped_attack_techniques"][0]["mapped_sub_techniques"] = []
+    _set_overlays(dst, [_unmapped_overlay("e1")], [rendered])
+    check = _d3fend_check(dst)
+    assert check["status"] == "fail"
+    assert "unmapped_mismatch_edges=['e1']" in check["detail"], check["detail"]
+
+
+def test_d3fend_overlay_ignores_the_order_of_mapped_sub_techniques(tmp_path):
+    dst = _copy_example(tmp_path)
+    source, rendered = _unmapped_overlay("e1"), _unmapped_overlay("e1")
+    source["unmapped_attack_techniques"][0]["mapped_sub_techniques"] = ["T1565.002", "T1565.001"]
+    rendered["unmapped_attack_techniques"][0]["mapped_sub_techniques"] = ["T1565.001", "T1565.002"]
+    _set_overlays(dst, [source], [rendered])
+    assert _d3fend_check(dst)["status"] == "pass"
+
+
 def test_d3fend_overlay_passes_for_a_run_made_before_the_unmapped_field(tmp_path):
     dst = _copy_example(tmp_path)
     _set_overlays(dst, [_overlay("e1")], [_overlay("e1")])

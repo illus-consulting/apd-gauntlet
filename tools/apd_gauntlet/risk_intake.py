@@ -18,6 +18,9 @@ byte-for-byte reproducible for a given run.
 from __future__ import annotations
 
 import json
+import os
+import secrets
+import stat
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -267,7 +270,39 @@ def build_risk_intake(run_dir: Path) -> dict[str, Any]:
 
 
 def write_risk_intake(run_dir: Path, out: Path) -> dict[str, Any]:
-    """Build the intake document and write it to ``out`` as UTF-8 JSON."""
+    """Build the intake document and write it to ``out`` as UTF-8 JSON.
+
+    The text goes to a new file beside ``out`` and is then renamed over it, so
+    nothing already at ``out`` is written through: a run folder received from
+    someone else may hold ``risk-intake.json`` as a link to a file elsewhere. A
+    failure leaves ``out`` as it was and removes the new file.
+    A regular file being replaced keeps its permission bits.
+    """
     doc = build_risk_intake(run_dir)
-    out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    # An intake holds security findings. A regular file already at the target keeps
+    # its permissions, so one a person restricted stays restricted. A link there
+    # lends nothing: what it points at says nothing about this file.
+    keep_mode: int | None = None
+    try:
+        existing = os.lstat(out)
+        if stat.S_ISREG(existing.st_mode):
+            keep_mode = stat.S_IMODE(existing.st_mode)
+    except OSError:
+        pass
+    # O_EXCL refuses a name that exists, link or not, and the name cannot be guessed.
+    # A new target gets mode 0o666 cut down by the umask, like any newly created file.
+    partial = out.with_name(f".{out.name}.{secrets.token_hex(8)}.partial")
+    fd = os.open(
+        partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666 if keep_mode is None else 0o600
+    )
+    try:
+        if keep_mode is not None:
+            os.chmod(partial, keep_mode)   # before any content is written
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(partial, out)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
     return doc

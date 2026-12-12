@@ -288,6 +288,59 @@ def test_sub_technique_lookup_stays_exact() -> None:
         assert shown <= allowed, (techniques, shown - allowed)
 
 
+def _overlay_for_mappings(mappings: list[dict]) -> dict:
+    g, edge_id = _bottleneck_graph()
+    findings_by_id = {
+        "finding-deadbeef": {
+            "id": "finding-deadbeef", "control_mappings": {"mitre_attack": mappings},
+        },
+    }
+    (overlay,) = build_overlays(
+        paths=[], bottleneck_edges={edge_id: ["path-aaaaaaaa"]}, graph=g,
+        findings_by_id=findings_by_id, capabilities=[], d3fend_data=D3FEND_SUB_ONLY,
+    )
+    return overlay
+
+
+def test_a_cited_sub_technique_is_looked_up_and_is_not_reported_as_a_gap() -> None:
+    """finding.schema.json carries the parent in `technique` and the specific id in
+    `sub_technique`. Looking up the parent alone told the user to cite the
+    sub-technique the finding already cites."""
+    overlay = _overlay_for_mappings([{"technique": "T1565", "sub_technique": "T1565.001"}])
+    assert overlay["exposed_attack_techniques"] == ["T1565", "T1565.001"]
+    assert [(c["d3fend_id"], c["counters"]) for c in overlay["candidate_d3fend"]] == [
+        ("D3-FE", ["T1565.001"])]
+    assert overlay["unmapped_attack_techniques"] == []
+
+
+def test_a_sub_technique_whose_parent_has_a_counter_is_not_a_gap() -> None:
+    overlay = _overlay_for_mappings([{"technique": "T1078", "sub_technique": "T1078.004"}])
+    assert [c["d3fend_id"] for c in overlay["candidate_d3fend"]] == ["D3-MFA"]
+    assert overlay["unmapped_attack_techniques"] == []
+
+
+def test_a_cited_sub_technique_with_no_counter_at_either_level_is_a_gap() -> None:
+    overlay = _overlay_for_mappings([{"technique": "T1565", "sub_technique": "T1565.004"}])
+    assert overlay["candidate_d3fend"] == []
+    assert overlay["unmapped_attack_techniques"] == [
+        {"technique": "T1565",
+         "mapped_sub_techniques": ["T1565.001", "T1565.002", "T1565.003"]},
+        {"technique": "T1565.004", "mapped_sub_techniques": []},
+    ]
+
+
+def test_an_explicit_null_sub_technique_is_the_parent_alone() -> None:
+    overlay = _overlay_for_mappings([{"technique": "T1565", "sub_technique": None}])
+    assert overlay["exposed_attack_techniques"] == ["T1565"]
+    assert [u["technique"] for u in overlay["unmapped_attack_techniques"]] == ["T1565"]
+
+
+def test_one_covered_sub_technique_does_not_hide_another_parents_gap() -> None:
+    overlay = _overlay_for_mappings([
+        {"technique": "T1565", "sub_technique": "T1565.001"}, {"technique": "T9999"}])
+    assert [u["technique"] for u in overlay["unmapped_attack_techniques"]] == ["T9999"]
+
+
 def test_overlay_with_unmapped_techniques_validates_against_both_schema_copies() -> None:
     import json
     import pathlib

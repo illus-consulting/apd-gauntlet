@@ -171,3 +171,62 @@ def test_cross_file_pass_rejects_unknown_boundary(tmp_path):
     errors = [v for v in run_cross_file_pass(run).errors if "trust_boundaries" in v.message]
     assert len(errors) == 1
     assert "tb-deadbeef" in errors[0].message
+
+
+# --- the deduped findings are checked too, and malformed values never crash the pass ---
+
+DEDUPED = Path("40-synthesis") / "deduped-findings.yaml"
+
+
+def _example_with_deduped(tmp_path: Path, boundaries: object) -> Path:
+    """The example run, with ``trust_boundaries`` set on its first deduped finding."""
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    path = run / DEDUPED
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    extract_records(doc, "finding")[0]["trust_boundaries"] = boundaries
+    path.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    return run
+
+
+def _boundary_errors(run: Path) -> list:
+    return [v for v in run_cross_file_pass(run).errors if "trust_boundaries" in v.message]
+
+
+def test_cross_file_pass_rejects_unknown_boundary_on_a_deduped_finding(tmp_path):
+    """The risk-intake export reads the deduped findings, so a boundary only they
+    name (a merge, the synthesizer fallback) must resolve as well."""
+    run = _example_with_deduped(tmp_path, ["tb-deadbeef"])
+    errors = _boundary_errors(run)
+    assert len(errors) == 1
+    assert "tb-deadbeef" in errors[0].message
+    assert errors[0].file == run / DEDUPED
+
+
+def test_cross_file_pass_accepts_known_boundary_on_a_deduped_finding(tmp_path):
+    inv = yaml.safe_load((EXAMPLE / "00-context" / "asset-inventory.yaml").read_text("utf-8"))
+    run = _example_with_deduped(tmp_path, [inv["trust_boundaries"][0]["boundary_id"]])
+    assert _boundary_errors(run) == []
+
+
+def test_the_example_run_has_no_boundary_errors():
+    assert [v for v in run_cross_file_pass(EXAMPLE).errors if "trust_boundaries" in v.message] == []
+
+
+@pytest.mark.parametrize("bad", [[{}], [[]], [None], [7], [{"boundary_id": "tb-11223344"}]])
+@pytest.mark.parametrize("where", ["lens", "deduped"])
+def test_cross_file_pass_survives_boundary_values_that_are_not_strings(tmp_path, bad, where):
+    """The schema pass reports the malformed value; the cross-file pass, which the
+    CLI runs even then, must not crash on it (a set lookup needs a hashable value)."""
+    run = _example_with(tmp_path, bad) if where == "lens" else _example_with_deduped(tmp_path, bad)
+    assert _boundary_errors(run) == []          # nothing to resolve, and no exception
+    if where == "lens":
+        assert not run_schema_pass(run).is_clean
+
+
+@pytest.mark.parametrize("text", ["- just\n- a list\n", "finding: [unclosed", "finding: 7\n", ""])
+def test_cross_file_pass_survives_a_malformed_deduped_file(tmp_path, text):
+    run = tmp_path / "run"
+    shutil.copytree(EXAMPLE, run)
+    (run / DEDUPED).write_text(text, encoding="utf-8")
+    assert _boundary_errors(run) == []
