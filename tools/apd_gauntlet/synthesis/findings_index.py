@@ -40,15 +40,41 @@ def _record_nodes(root: yaml.Node | None) -> list[yaml.Node]:
     return []
 
 
+def _defined_within(node: yaml.Node, start: int, end: int) -> bool:
+    """True when ``node`` and everything under it is written between two offsets.
+
+    An alias resolves to the node its anchor names, whose marks are where the
+    anchor is. So a node written outside the span is one an alias brought in.
+    """
+    seen: set[int] = set()
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if not start <= current.start_mark.index < end:
+            return False
+        if isinstance(current, yaml.MappingNode):
+            for key, value in current.value:
+                stack.extend((key, value))
+        elif isinstance(current, yaml.SequenceNode):
+            stack.extend(current.value)
+    return True
+
+
 def record_lines(path: Path) -> dict[str, tuple[int, int]]:
     """Map each record id in ``path`` to its (first, last) line, 1-based, inclusive.
 
     The range is the whole list item, so those lines alone parse as a one-item
-    list. A file that is missing or is not YAML gives no ranges, and so does a
-    record that shares a line with another (flow style): nothing is guessed.
+    list. Nothing is guessed: a file that is missing or is not YAML gives no
+    ranges, and neither does a record that shares a line with another (flow
+    style) or that uses an anchor defined outside itself, since its lines alone
+    would hold an alias with nothing to point at.
     """
     try:
-        root = yaml.compose(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        root = yaml.compose(text)
     except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return {}
     spans: dict[str, tuple[int, int]] = {}
@@ -62,11 +88,16 @@ def record_lines(path: Path) -> dict[str, tuple[int, int]]:
             None,
         )
         first = node.start_mark.line + 1
-        # A block mapping ends where the next token starts, on a later line.
-        last = node.end_mark.line if node.end_mark.line > node.start_mark.line else first
+        # A block mapping's end mark is where the next token starts (a later line,
+        # at any column); a flow mapping's, or the last record's in a file with no
+        # final newline, is on its own last line. So count the lines of the text
+        # the record actually holds, without what trails it.
+        start, end = node.start_mark.index, node.end_mark.index
+        last = first + text[start:end].rstrip().count("\n")
         for line in (first, last):
             used[line] = used.get(line, 0) + 1
-        if isinstance(rid, str) and rid and rid not in spans:
+        if (isinstance(rid, str) and rid and rid not in spans
+                and _defined_within(node, start, end)):
             spans[rid] = (first, last)
     # A record that shares its first or last line with another cannot be read alone.
     return {

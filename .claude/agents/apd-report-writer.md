@@ -52,7 +52,10 @@ auditability gaps against strong trustworthiness posture"), not the digits.
   grow past what one `Read` call accepts (256 KB, or 25,000 tokens a chunk). For
   a record's detail, evidence and recommendation, `Read` its `file` with
   `offset: first_line` and `limit: last_line - first_line + 1`. Neighbouring
-  records can share one call when the range stays under about 400 lines.
+  records can share one call when the range stays under about 400 lines. An
+  entry with no `first_line` is a record whose lines cannot be read alone (it
+  shares a line with another record, or points at text held elsewhere in the
+  file): find it by reading its `file` in ranges of about 400 lines.
   - `40-synthesis/deduped-findings.yaml`
   - `40-synthesis/attack-path.findings.yaml` (apath-* findings, when present)
   - `40-threat-model/threat-model.findings.yaml` (tmeval-* findings, when present)

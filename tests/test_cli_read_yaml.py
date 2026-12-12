@@ -130,3 +130,44 @@ def test_cli_step_prompts_tell_the_worker_to_run_nothing_else():
     runner_agent = " ".join((AGENTS / "apd-cli-runner.md").read_text(encoding="utf-8").split())
     assert "Never run any other command" in runner_agent
     assert "Every command you run must begin with `apd-gauntlet`" in runner_agent
+
+
+# --- keys that JSON cannot carry as they are ---
+
+KEYED = """\
+2026-06-01: ready
+7: seven
+true: yes-key
+nested:
+  2026-06-02: {inner: 1}
+"""
+
+
+def test_keys_that_are_not_strings_become_their_json_form(tmp_path):
+    r = _read(str(_file(tmp_path, KEYED)))
+    assert r.exit_code == 0, r.output
+    assert json.loads(r.stdout) == {
+        "2026-06-01": "ready", "7": "seven", "true": "yes-key",
+        "nested": {"2026-06-02": {"inner": 1}},
+    }
+
+
+@pytest.mark.parametrize("path, expected", [
+    ("2026-06-01", "ready"), ("7", "seven"), ("true", "yes-key"),
+    ("nested.2026-06-02.inner", 1),
+])
+def test_a_path_reaches_a_key_that_is_not_a_string(tmp_path, path, expected):
+    r = _read(str(_file(tmp_path, KEYED)), "--path", path)
+    assert r.exit_code == 0, r.stderr
+    assert json.loads(r.stdout) == expected
+
+
+def test_keys_lists_the_json_form_of_each_key(tmp_path):
+    r = _read(str(_file(tmp_path, KEYED)), "--keys")
+    assert json.loads(r.stdout) == ["2026-06-01", "7", "true", "nested"]
+
+
+def test_two_keys_with_one_json_form_are_refused(tmp_path):
+    r = _read(str(_file(tmp_path, "2026-06-01: a date\n'2026-06-01': a string\n")))
+    assert r.exit_code == 2 and r.stdout == ""
+    assert "2026-06-01" in r.stderr and "same JSON key" in r.stderr

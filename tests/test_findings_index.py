@@ -181,3 +181,94 @@ def test_workflow_points_the_writer_at_the_index_and_rollup_declares_it():
         text
     ).group(1)
     assert "findings-index.yaml" in step
+
+
+# --- line ranges are whole and stand alone (review of the merge into next) ---
+
+from apd_gauntlet.synthesis.findings_index import record_lines  # noqa: E402
+
+
+def _lines_of(tmp_path: Path, text: str) -> tuple[list[str], dict[str, tuple[int, int]]]:
+    path = tmp_path / "f.findings.yaml"
+    path.write_text(text, encoding="utf-8")
+    return text.splitlines(), record_lines(path)
+
+
+def _reads_back(lines: list[str], span: tuple[int, int]) -> dict:
+    (record,) = yaml.safe_load("\n".join(lines[span[0] - 1:span[1]]))
+    return record
+
+
+def test_last_record_without_a_final_newline_keeps_its_last_line(tmp_path):
+    text = "finding:\n- id: a\n  title: first\n- id: b\n  title: second\n  summary: last line"
+    lines, spans = _lines_of(tmp_path, text)
+    assert spans == {"a": (2, 3), "b": (4, 6)}
+    assert _reads_back(lines, spans["b"]) == {"id": "b", "title": "second", "summary": "last line"}
+
+
+def test_indented_list_items_end_before_the_next_item(tmp_path):
+    text = "finding:\n  - id: a\n    title: first\n  - id: b\n    title: second\n"
+    lines, spans = _lines_of(tmp_path, text)
+    assert spans == {"a": (2, 3), "b": (4, 5)}
+    assert _reads_back(lines, spans["a"]) == {"id": "a", "title": "first"}
+
+
+def test_a_flow_mapping_over_several_lines_keeps_its_closing_line(tmp_path):
+    text = "finding:\n- {id: a,\n   title: first,\n   summary: s}\n- id: b\n  title: second\n"
+    lines, spans = _lines_of(tmp_path, text)
+    assert spans == {"a": (2, 4), "b": (5, 6)}
+    assert _reads_back(lines, spans["a"]) == {"id": "a", "title": "first", "summary": "s"}
+
+
+def test_blank_lines_and_a_trailing_blank_are_not_part_of_a_record(tmp_path):
+    text = "finding:\n- id: a\n  title: first\n\n- id: b\n  title: second\n\n\n"
+    _lines, spans = _lines_of(tmp_path, text)
+    assert spans == {"a": (2, 3), "b": (5, 6)}
+
+
+def test_a_record_that_uses_an_anchor_from_another_record_has_no_range(tmp_path):
+    """Read alone, those lines hold an alias with nothing to point at."""
+    text = ("finding:\n- id: a\n  evidence: &ev\n  - artifact: a.md\n"
+            "- id: b\n  evidence: *ev\n- id: c\n  title: plain\n")
+    lines, spans = _lines_of(tmp_path, text)
+    assert set(spans) == {"a", "c"}           # a defines the anchor and stands alone
+    assert _reads_back(lines, spans["a"]) == {"id": "a", "evidence": [{"artifact": "a.md"}]}
+
+
+def test_a_record_that_uses_an_anchor_from_outside_the_list_has_no_range(tmp_path):
+    text = ("defaults: &d\n  severity: high\nfinding:\n- id: a\n  <<: *d\n"
+            "- id: b\n  title: plain\n")
+    _lines, spans = _lines_of(tmp_path, text)
+    assert set(spans) == {"b"}
+
+
+def test_an_anchor_used_inside_its_own_record_is_fine(tmp_path):
+    text = "finding:\n- id: a\n  one: &x [1, 2]\n  two: *x\n- id: b\n  title: plain\n"
+    lines, spans = _lines_of(tmp_path, text)
+    assert set(spans) == {"a", "b"}
+    assert _reads_back(lines, spans["a"]) == {"id": "a", "one": [1, 2], "two": [1, 2]}
+
+
+def test_apply_clusters_writes_deduped_records_that_stand_alone(tmp_path):
+    """The engine's own deduped files never hold an alias, so every record gets a range."""
+    from apd_gauntlet.synthesis.apply import ApplyResult, _write_outputs
+
+    shared = [{"artifact": "tech_plan.md", "locator": "s1", "excerpt": "x"}]
+    result = ApplyResult(
+        findings=[{"id": "conf-00000001", "evidence": shared},
+                  {"id": "conf-00000002", "evidence": shared}],
+        capabilities=[{"id": "cap-00000001", "evidence": shared},
+                      {"id": "cap-00000002", "evidence": shared}],
+    )
+    run = tmp_path / "run"
+    _write_outputs(run, result)
+    for name in ("deduped-findings.yaml", "deduped-capabilities.yaml"):
+        text = (run / "40-synthesis" / name).read_text(encoding="utf-8")
+        assert "&id" not in text and "*id" not in text, name
+    spans = record_lines(run / "40-synthesis" / "deduped-findings.yaml")
+    assert set(spans) == {"conf-00000001", "conf-00000002"}
+
+
+def test_writer_is_told_what_an_entry_without_a_line_range_means():
+    text = " ".join(WRITER.read_text(encoding="utf-8").split())
+    assert "no `first_line`" in text

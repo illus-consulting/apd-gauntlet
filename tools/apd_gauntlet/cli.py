@@ -529,6 +529,39 @@ def _yaml_kind(value: object) -> str:
     )
 
 
+def _json_key(key: object) -> str:
+    """The JSON object key a YAML mapping key becomes."""
+    if isinstance(key, str):
+        return key
+    if key is None or isinstance(key, bool | int | float):
+        return _stdjson.dumps(key)
+    return str(key)          # a date, or another scalar YAML allows as a key
+
+
+class _KeyClash(Exception):
+    pass
+
+
+def _json_ready(value: object) -> object:
+    """``value`` with every mapping key as its JSON key, at any depth.
+
+    ``json.dumps(default=str)`` converts values but not keys: a date key raises.
+    Two keys of one mapping with the same JSON form (a date and its text) cannot
+    both be shown, so that is refused, not silently merged.
+    """
+    if isinstance(value, dict):
+        out: dict[str, object] = {}
+        for key, item in value.items():
+            name = _json_key(key)
+            if name in out:
+                raise _KeyClash(name)
+            out[name] = _json_ready(item)
+        return out
+    if isinstance(value, list):
+        return [_json_ready(item) for item in value]
+    return value
+
+
 @main.command("read-yaml")
 @click.argument("file", type=click.Path(path_type=pathlib.Path))
 @click.option(
@@ -549,12 +582,19 @@ def read_yaml_cmd(file: pathlib.Path, dotted: str | None, keys: bool) -> None:
     missing or is not YAML.
     """
     try:
-        value = yaml.safe_load(file.read_text(encoding="utf-8"))
+        value = _json_ready(yaml.safe_load(file.read_text(encoding="utf-8")))
     except OSError as e:
         click.echo(f"read-yaml: cannot read {file}: {e.strerror or e}", err=True)
         raise SystemExit(2) from e
     except (yaml.YAMLError, UnicodeDecodeError) as e:
         click.echo(f"read-yaml: cannot parse {file}: {e}", err=True)
+        raise SystemExit(2) from e
+    except _KeyClash as e:
+        click.echo(
+            f"read-yaml: {file}: two keys of one mapping become the same JSON key "
+            f"{e.args[0]!r}; read the file another way",
+            err=True,
+        )
         raise SystemExit(2) from e
 
     walked: list[str] = []
