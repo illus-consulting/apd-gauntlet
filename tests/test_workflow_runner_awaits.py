@@ -122,6 +122,7 @@ LARGEST_PARALLEL_GROUP = 3
 # The stub runtime. __RESPONDER__, __ARGS__ and __BODY__ are filled in by _run_runner.
 _HARNESS = r"""'use strict';
 const dispatches = [];
+const prompts = [];
 const logs = [];
 let inFlight = 0;
 let maxInFlight = 0;
@@ -150,6 +151,7 @@ function agent(prompt, opts) {
     agentType: opts.agentType === undefined ? null : opts.agentType,
     overlap: live.slice(),
   });
+  prompts.push(String(prompt));
   live.push(label);
   inFlight += 1;
   if (inFlight > maxInFlight) { maxInFlight = inFlight; }
@@ -190,7 +192,7 @@ process.on('beforeExit', function () {
   if (reported) { return; }
   reported = true;
   process.stdout.write(JSON.stringify(
-    { outcome, dispatches, logs, maxInFlight, inFlight, resolvedCount }));
+    { outcome, dispatches, prompts, logs, maxInFlight, inFlight, resolvedCount }));
 });
 """
 
@@ -220,16 +222,15 @@ def _responder(
     )
 
 
-def _run_runner(
-    tmp_path: pathlib.Path, responder: str, args: dict[str, Any] | None = None
-) -> dict[str, Any]:
+def _run_runner(tmp_path: pathlib.Path, responder: str, args: Any = None) -> dict[str, Any]:
     """Execute the REAL, WHOLE runner under node against the stub runtime in _HARNESS.
 
     The script is read as-is; only the `export` keyword of `export const meta` is dropped,
     and the body is wrapped in an async function so its top-level await and return work.
     The runner does not call pipeline(), so the stub runtime does not define it. Returns
     the dispatches ({label, agentType, overlap}, in dispatch order, where overlap lists
-    the labels still in flight when that dispatch went out), the log lines, the maximum
+    the labels still in flight when that dispatch went out), each dispatch's prompt, the
+    log lines, the maximum
     number of dispatches in flight, and the outcome: whether the script finished, returned
     or threw (and the message), with the dispatch counts at the moment it finished.
     `args` replaces ARGS as the run-config."""
@@ -742,3 +743,135 @@ def test_halted_run_records_no_attempts(tmp_path: pathlib.Path) -> None:
     assert result["outcome"]["threw"], result["outcome"]
     assert "closeout" not in _labels(result)
     assert not [line for line in result["logs"] if line.startswith(CLOSEOUT_MARK)]
+
+
+# Issue #67 — the documented launch passes the run directory as `args`. The runner
+# has no filesystem, so it dispatches `show-run-config` to load the run's config.
+# ---------------------------------------------------------------------------
+
+def _loaded(config: dict[str, Any], run_dir: str = "runs/r1") -> dict[str, Any]:
+    """The receipt of the worker that ran `apd-gauntlet show-run-config <dir> --json`."""
+    return {
+        "agent": "pystep:show-run-config", "status": "ok", "outputs": [], "counts": {},
+        "run_config": {"engine_version": "1.7.1", "run_dir": run_dir, "config": config},
+    }
+
+
+def _load_error(message: str) -> dict[str, Any]:
+    return {
+        "agent": "pystep:show-run-config", "status": "error", "outputs": [], "counts": {},
+        "errors": [{"path": "show-run-config", "message": message}],
+    }
+
+
+def test_load_receipts_match_the_receipt_schema() -> None:
+    validator = jsonschema.Draft202012Validator(
+        json.loads(RECEIPT_SCHEMA.read_text(encoding="utf-8")))
+    validator.validate(_loaded(ARGS))
+    validator.validate(_load_error("exit=2; show-run-config: No .apd-run.yaml under runs/r1"))
+
+
+@pytest.mark.parametrize("given", ["runs/r1/", "runs/r1", "  runs/r1//  ", '"runs/r1/"'])
+def test_run_directory_args_load_the_config_then_run_as_usual(
+    tmp_path: pathlib.Path, given: str
+) -> None:
+    result = _run_runner(tmp_path, _responder({"load-run-config": _loaded(ARGS)}), args=given)
+    assert result["outcome"]["returned"], result["outcome"]
+    assert _labels(result) == ["load-run-config", *EXPECTED_GREEN_LABELS]
+    load = result["prompts"][0]
+    # On the 2.0 line a CLI step goes to apd-cli-runner, which runs the COMMAND: line.
+    assert result["dispatches"][0]["agentType"] == "apd-cli-runner"
+    assert "\nCOMMAND: apd-gauntlet show-run-config runs/r1 --json\n" in load
+    assert "\nRECEIPT AGENT: pystep:show-run-config\n" in load
+    assert "run_config" in load and "VERBATIM" in load
+    assert "Always run this command" in load and "IDEMPOTENCY GUARD" not in load
+    # Nothing else is in flight while the config loads, and every later step waits for it.
+    assert result["dispatches"][0]["overlap"] == [] and result["dispatches"][1]["overlap"] == []
+
+
+def test_run_directory_args_use_the_given_directory(tmp_path: pathlib.Path) -> None:
+    result = _run_runner(
+        tmp_path, _responder({"load-run-config": _loaded(ARGS, "work/runs/r1")}),
+        args="work/runs/r1")
+    assert result["outcome"]["returned"], result["outcome"]
+    assert "apd-gauntlet show-run-config work/runs/r1 --json" in result["prompts"][0]
+    resume = result["prompts"][_labels(result).index("resume-plan")]
+    assert "apd-gauntlet resume-plan work/runs/r1 --json" in resume
+    assert not any(re.search(r"(?<![\w/])runs/r1", p) for p in result["prompts"])
+
+
+@pytest.mark.parametrize("as_args", [ARGS, json.dumps(ARGS)])
+def test_config_object_and_json_string_args_dispatch_no_load_step(
+    tmp_path: pathlib.Path, as_args: Any
+) -> None:
+    result = _run_runner(tmp_path, _responder(), args=as_args)
+    assert result["outcome"]["returned"], result["outcome"]
+    assert _labels(result) == EXPECTED_GREEN_LABELS
+
+
+def _halted(result: dict[str, Any], dispatched: int) -> str:
+    assert result["outcome"]["threw"], result["outcome"]
+    assert len(result["dispatches"]) == dispatched, _labels(result)
+    message: str = result["outcome"]["message"]
+    return message
+
+
+def test_a_directory_that_is_not_a_run_halts_with_the_engine_message(
+    tmp_path: pathlib.Path,
+) -> None:
+    error = _load_error("exit=2; show-run-config: No .apd-run.yaml under runs/r1")
+    message = _halted(
+        _run_runner(tmp_path, _responder({"load-run-config": error}), args="runs/r1/"), 1)
+    assert "cannot load the run config from runs/r1" in message
+    assert "No .apd-run.yaml under runs/r1" in message and "init-run" in message
+
+
+def test_an_engine_without_the_command_halts_with_what_to_do(tmp_path: pathlib.Path) -> None:
+    error = _load_error("exit=2; Error: No such command 'show-run-config'.")
+    message = _halted(
+        _run_runner(tmp_path, _responder({"load-run-config": error}), args="runs/r1"), 1)
+    assert "older than this plugin" in message and "show-run-config" in message
+    assert "pip install --upgrade" in message and "as an object" in message
+
+
+@pytest.mark.parametrize("receipt", [
+    None,                                               # the dispatch was interrupted
+    {**GENERIC_OK},                                     # ok, but no run_config
+    {**GENERIC_OK, "run_config": {"engine_version": "1.7.1", "run_dir": "runs/r1",
+                                  "config": ["not", "a", "mapping"]}},
+])
+def test_a_load_step_that_returns_no_config_halts(
+    tmp_path: pathlib.Path, receipt: dict[str, Any] | None
+) -> None:
+    by_label: dict[str, Any] = {"load-run-config": receipt}
+    message = _halted(_run_runner(tmp_path, _responder(by_label), args="runs/r1"), 1)
+    assert "runs/r1" in message and ".apd-run.yaml" in message
+
+
+def test_a_config_for_another_run_id_halts(tmp_path: pathlib.Path) -> None:
+    other = {**ARGS, "run_id": "r2"}
+    message = _halted(
+        _run_runner(tmp_path, _responder({"load-run-config": _loaded(other)}), args="runs/r1"), 1)
+    assert '"r2"' in message and "runs/r1" in message and "folder name" in message
+
+
+@pytest.mark.parametrize("given", [
+    "runs/r1; rm -rf x", "runs/r1 && true", "runs/$(id)", "runs/`id`", "runs/my run",
+    "--help", "", "   ", "runs/r1\nrm x", "[1, 2]", "null", "42", "true",
+])
+def test_args_that_are_not_a_plain_path_halt_before_any_dispatch(
+    tmp_path: pathlib.Path, given: str
+) -> None:
+    message = _halted(_run_runner(tmp_path, _responder(), args=given), 0)
+    assert "run directory" in message and ".apd-run.yaml" in message
+
+
+def test_the_description_states_what_args_may_be() -> None:
+    meta = re.search(r"export const meta = \{.*?\n\};", _text(), re.DOTALL).group(0)
+    description = re.search(r"description: '(.*?)',\n", meta, re.DOTALL).group(1)
+    assert "args" in description and "run directory" in description
+    assert ".apd-run.yaml" in description and "runs/<id>" in description
+    # What matters is that the launching session stays open (the Workflow tool reports
+    # every launch as "in background"), so the description must not forbid that wording.
+    assert "session open" in description
+    assert "do not drive it in the background" not in description

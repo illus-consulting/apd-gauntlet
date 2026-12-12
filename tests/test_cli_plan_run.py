@@ -183,7 +183,11 @@ def test_plan_run_phase_names_consistent_with_workflow(tmp_path):
     )
     assert "resume-plan" in plan_cmds & workflow_cmds
     # Both run the same commands: every command the runner runs has a plan-run row.
-    assert {s["ref"].split()[0] for s in plan if s["kind"] == "CLI"} == workflow_cmds
+    # show-run-config is the exception (#67): the runner has no filesystem and runs it
+    # to load the config when it is launched with a run directory; plan-run is given
+    # that directory and reads the config itself.
+    assert {s["ref"].split()[0] for s in plan if s["kind"] == "CLI"} == (
+        workflow_cmds - {"show-run-config"})
 
 
 def test_plan_run_code_recon_step_mentions_cross_repo(tmp_path):

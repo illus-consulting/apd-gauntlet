@@ -481,6 +481,128 @@ def resume_plan_cmd(run_dir: pathlib.Path, as_json: bool) -> None:
         click.echo(f"{state}  {step['label']}  {step['reason']}")
 
 
+@main.command("show-run-config")
+@click.argument("run_dir", type=click.Path(exists=True, file_okay=False, path_type=pathlib.Path))
+@click.option("--json", "as_json", is_flag=True, help="Emit the config as one line of JSON.")
+def show_run_config_cmd(run_dir: pathlib.Path, as_json: bool) -> None:
+    """Print a run's validated configuration (read-only).
+
+    Reads RUN_DIR/.apd-run.yaml and validates it against run-config.schema.json. The
+    workflow runner has no filesystem: launched with a run directory, it dispatches this
+    command to load the run's configuration. Writes nothing. Exits 2 when
+    RUN_DIR/.apd-run.yaml is missing, unparseable or invalid, and 3 when the run was
+    created by a different framework major than this engine.
+    """
+    from . import __version__
+    from .resume_plan import EngineMismatch, RunConfigError, check_engine_compat
+
+    try:
+        config = check_engine_compat(run_dir, command="show-run-config")
+    except RunConfigError as e:
+        click.echo(str(e), err=True)
+        raise SystemExit(2) from e
+    except EngineMismatch as e:
+        click.echo(str(e), err=True)
+        raise SystemExit(3) from e
+
+    if as_json:
+        # default=str: YAML reads an unquoted date as a date, which JSON cannot carry.
+        click.echo(_stdjson.dumps(
+            {"engine_version": __version__, "run_dir": str(run_dir), "config": config},
+            default=str,
+        ))
+        return
+    click.echo(f"engine {__version__}")
+    click.echo(f"run_dir: {run_dir}")
+    click.echo(yaml.safe_dump(config, sort_keys=False, allow_unicode=True).rstrip("\n"))
+
+
+def _yaml_kind(value: object) -> str:
+    if isinstance(value, dict):
+        return "a mapping"
+    if isinstance(value, list):
+        return "a list"
+    if value is None:
+        return "null"
+    return {"str": "a string", "bool": "a boolean", "int": "a number", "float": "a number"}.get(
+        type(value).__name__, "a " + type(value).__name__
+    )
+
+
+@main.command("read-yaml")
+@click.argument("file", type=click.Path(path_type=pathlib.Path))
+@click.option(
+    "--path", "dotted", default=None, metavar="A.B.0",
+    help="Print only the value at this dotted path: mapping keys and list positions "
+         "(0 is the first item, -1 the last).",
+)
+@click.option(
+    "--keys", is_flag=True,
+    help="Print the keys of a mapping, or the length of a list, instead of the value.",
+)
+def read_yaml_cmd(file: pathlib.Path, dotted: str | None, keys: bool) -> None:
+    """Print a YAML file, or one value in it, as JSON (read-only).
+
+    The supported way for an agent to read a run file from a shell: it uses this
+    tool's own PyYAML, which the system Python usually lacks. Exits 1 when --path
+    does not resolve (the message says where it stopped), and 2 when FILE is
+    missing or is not YAML.
+    """
+    try:
+        value = yaml.safe_load(file.read_text(encoding="utf-8"))
+    except OSError as e:
+        click.echo(f"read-yaml: cannot read {file}: {e.strerror or e}", err=True)
+        raise SystemExit(2) from e
+    except (yaml.YAMLError, UnicodeDecodeError) as e:
+        click.echo(f"read-yaml: cannot parse {file}: {e}", err=True)
+        raise SystemExit(2) from e
+
+    walked: list[str] = []
+    for part in dotted.split(".") if dotted else []:
+        here = ".".join(walked) or "the document"
+        if isinstance(value, dict):
+            if part not in value:
+                click.echo(f"read-yaml: {file}: {here} has no key {part!r}", err=True)
+                raise SystemExit(1)
+            value = value[part]
+        elif isinstance(value, list):
+            try:
+                value = value[int(part)]
+            except ValueError:
+                click.echo(
+                    f"read-yaml: {file}: {here} is a list; {part!r} is not a position", err=True
+                )
+                raise SystemExit(1) from None
+            except IndexError:
+                n = len(value)
+                click.echo(
+                    f"read-yaml: {file}: {here} has {n} item{'' if n == 1 else 's'}; "
+                    f"no position {part}", err=True,
+                )
+                raise SystemExit(1) from None
+        else:
+            click.echo(
+                f"read-yaml: {file}: {here} is {_yaml_kind(value)}; it has no {part!r}", err=True
+            )
+            raise SystemExit(1)
+        walked.append(part)
+
+    if keys:
+        if isinstance(value, dict):
+            value = [str(k) for k in value]
+        elif isinstance(value, list):
+            value = {"length": len(value)}
+        else:
+            where = ".".join(walked) or "the document"
+            click.echo(
+                f"read-yaml: {file}: {where} is {_yaml_kind(value)}, neither a mapping nor a list",
+                err=True,
+            )
+            raise SystemExit(1)
+    # default=str: YAML reads an unquoted date as a date, which JSON cannot carry.
+    click.echo(_stdjson.dumps(value, default=str, ensure_ascii=False))
+
+
 @main.command("manual-audit-prompts")
 @click.argument("run_dir", type=click.Path(exists=True, file_okay=False, path_type=pathlib.Path))
 def manual_audit_prompts_cmd(run_dir) -> None:  # type: ignore[no-untyped-def]
@@ -1319,25 +1441,19 @@ def _write_run_risk_intake(run_dir: Path, *, quiet: bool) -> None:
     A failed export warns and leaves no intake behind: neither a partial file
     nor one from an earlier build, which a risk tool would import as current.
     """
-    import os
-
     from . import risk_intake
 
     target = run_dir / "risk-intake.json"
-    partial = run_dir / ".risk-intake.json.partial"
     try:
-        # Remove, never write through, anything already at the temporary name:
-        # a run folder received from someone else may hold a symlink there.
-        partial.unlink(missing_ok=True)
-        doc = risk_intake.write_risk_intake(run_dir, partial)
-        os.replace(partial, target)
+        # write_risk_intake replaces the file and never writes through what is
+        # there: a run folder received from someone else may hold a symlink.
+        doc = risk_intake.write_risk_intake(run_dir, target)
     except Exception as exc:  # noqa: BLE001 — the report built; the export must never fail it
         stale = False
-        for leftover in (partial, target):
-            try:
-                leftover.unlink(missing_ok=True)
-            except OSError:
-                stale = stale or leftover == target
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            stale = True
         note = " (an older risk-intake.json is still in the run folder)" if stale else ""
         click.echo(f"warning: risk-intake.json not written: {exc}{note}", err=True)
         return

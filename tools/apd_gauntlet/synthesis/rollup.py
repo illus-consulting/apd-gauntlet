@@ -901,6 +901,9 @@ def _write(run_dir: Path, result: RollupResult) -> None:
         yaml.safe_dump({"components": result.matrix}, sort_keys=False), encoding="utf-8")
     (synth / "metrics.yaml").write_text(
         yaml.safe_dump(result.metrics, sort_keys=False), encoding="utf-8")
+    # The report writer ranks and summarises from this index (#68).
+    from .findings_index import write_findings_index
+    write_findings_index(run_dir)
     if result.cwe is not None:
         (synth / "cwe-coverage.yaml").write_text(
             yaml.safe_dump(result.cwe, sort_keys=False), encoding="utf-8")

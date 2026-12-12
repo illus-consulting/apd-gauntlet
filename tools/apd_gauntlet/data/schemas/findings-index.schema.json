@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/illusconsulting/apd-gauntlet/schemas/findings-index.schema.json",
+  "title": "APD Gauntlet Findings Index",
+  "description": "A compact index of every finding the rollup counts into metrics.yaml, written by `apd-gauntlet rollup` to 40-synthesis/findings-index.yaml. One short entry per finding, with the file and line range of the full record, so the report writer can rank and summarise without reading files larger than an agent's Read tool accepts.",
+  "type": "object",
+  "required": ["schema_version", "generated_by", "count", "findings"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "generated_by": { "type": "string", "enum": ["rollup"] },
+    "count": { "type": "integer", "minimum": 0 },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "file"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "severity": { "type": "string" },
+          "apd_goal": { "type": "string" },
+          "disposition": { "type": "string" },
+          "title": { "type": "string", "maxLength": 140 },
+          "summary": { "type": "string", "maxLength": 200 },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Run-relative path of the file that holds the full record."
+          },
+          "first_line": { "type": "integer", "minimum": 1 },
+          "last_line": { "type": "integer", "minimum": 1 }
+        },
+        "dependentRequired": { "first_line": ["last_line"], "last_line": ["first_line"] }
+      }
+    }
+  }
+}

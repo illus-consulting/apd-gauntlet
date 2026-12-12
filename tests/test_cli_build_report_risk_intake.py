@@ -169,7 +169,9 @@ def test_failed_write_leaves_no_partial_file(tmp_path, monkeypatch):
     monkeypatch.setattr("apd_gauntlet.risk_intake.write_risk_intake", half_write)
     result = CliRunner().invoke(main, ["build-report", str(dst), "--quiet"])
     assert result.exit_code == 0, result.output
-    assert seen["out"].parent == dst and seen["out"].name != "risk-intake.json"
+    # write_risk_intake itself writes beside the target and renames (test_risk_intake.py),
+    # so build-report hands it the target; whatever a failed write left there is removed.
+    assert seen["out"] == dst / "risk-intake.json"
     assert [p.name for p in dst.iterdir() if "risk-intake" in p.name] == []
 
 
