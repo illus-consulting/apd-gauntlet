@@ -463,7 +463,9 @@ runner stops before dispatching any other step when the run directory was create
 by another framework major (`resume-plan` exits 3: resume it with the matching
 engine) or when the installed engine is older than the plugin and has no
 `resume-plan` command (upgrade `apd-gauntlet` to 1.7.1 with
-`pip install --upgrade "apd-gauntlet>=1.7.1,<2"`).
+`pip install --upgrade "apd-gauntlet>=1.7.1,<2"`). Launched with a run directory,
+it also stops when the engine has no `show-run-config` command: upgrade the
+engine, or pass the parsed `.apd-run.yaml` as the workflow's `args`.
 
 ## Step 3: Read the advisory report
 
